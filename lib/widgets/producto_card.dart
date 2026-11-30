@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
+import 'package:congelados_esmeralda_movil/widgets/imagen_flexible.dart';
 
 class ProductoCard extends StatelessWidget {
   final Producto producto;
@@ -26,6 +27,31 @@ class ProductoCard extends StatelessWidget {
                   color: const Color(0xFFDFE8F1),
                   child: _buildImagen(p),
                 ),
+                if (p.agotado || p.pocoStock)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: p.agotado
+                            ? const Color(0xFFFDE2E2)
+                            : const Color(0xFFFFF1D6),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        p.agotado ? 'Agotado' : 'Últimas ${p.stock}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: p.agotado
+                              ? const Color(0xFF9B1C1C)
+                              : const Color(0xFF8A5A00),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -46,7 +72,7 @@ class ProductoCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(p.precio,
+                    Text(p.precioTexto,
                         style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -60,29 +86,12 @@ class ProductoCard extends StatelessWidget {
       ),
     );
   }
-    /// Muestra la foto del producto; si no hay URL, o falla la carga,
-  /// se queda el ícono de siempre.
+  /// Foto del producto (asset, servidor o URL); si no hay, el ícono.
   Widget _buildImagen(Producto p) {
-    final icono = Icon(p.icono, size: 50, color: const Color(0xFF928EB9));
-    final url = p.imagenUrl;
-    if (url == null || url.isEmpty) return icono;
-
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      loadingBuilder: (context, child, progreso) {
-        if (progreso == null) return child;
-        return const Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        );
-      },
-      errorBuilder: (context, error, stack) => icono,
+    return ImagenFlexible(
+      ruta: p.imagen,
+      respaldo: Center(
+          child: Icon(p.icono, size: 50, color: const Color(0xFF928EB9))),
     );
   }
 }

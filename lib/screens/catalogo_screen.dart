@@ -3,6 +3,8 @@ import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/detalle_producto_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/home_screen.dart';
 import 'package:congelados_esmeralda_movil/widgets/producto_card.dart';
+import 'package:congelados_esmeralda_movil/widgets/estado_carga.dart';
+import 'package:congelados_esmeralda_movil/services/producto_service.dart';
 import 'package:congelados_esmeralda_movil/screens/mis_pedidos_screen.dart';
 
 class CatalogoScreen extends StatefulWidget {
@@ -13,12 +15,24 @@ class CatalogoScreen extends StatefulWidget {
 }
 
 class _CatalogoScreenState extends State<CatalogoScreen> {
-  final List<String> categorias = const [
-    'Todos',
-    'Vacuno',
-    'Pork & Cerdo',
-    'Mariscos',
-  ];
+  late Future<List<Producto>> _futuroProductos;
+
+  @override
+  void initState() {
+    super.initState();
+    _futuroProductos = ProductoService.obtenerProductos();
+  }
+
+  /// Vuelve a pedir los productos a la API (botón Reintentar / jalar hacia abajo).
+  Future<void> _recargar() async {
+    final futuro = ProductoService.obtenerProductos(recargar: true);
+    setState(() => _futuroProductos = futuro);
+    try {
+      await futuro;
+    } catch (_) {
+      // El error ya se muestra en pantalla.
+    }
+  }
 
   String categoriaSeleccionada = 'Todos';
   String busqueda = '';
@@ -63,7 +77,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     );
   }
 
-  Widget _chipsCategorias() {
+  Widget _chipsCategorias(List<String> categorias) {
     return SizedBox(
       height: 38,
       child: ListView.separated(
@@ -127,79 +141,107 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final q = busqueda.trim().toLowerCase();
-    final lista = productos.where((p) {
-      final okCategoria =
-          categoriaSeleccionada == 'Todos' || p.categoria == categoriaSeleccionada;
-      final okTexto = q.isEmpty ||
-          p.nombre.toLowerCase().contains(q) ||
-          p.marca.toLowerCase().contains(q);
-      return okCategoria && okTexto;
-    }).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FB),
       appBar: _barraSuperior(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          const Text('Catálogo',
-              style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E1E58))),
-          const SizedBox(height: 14),
-          TextField(
-            onChanged: (v) => setState(() => busqueda = v),
-            style: const TextStyle(fontSize: 14, color: Color(0xFF1E1E58)),
-            decoration: InputDecoration(
-              hintText: 'Buscar cortes, salmón, camarones...',
-              hintStyle:
-                  const TextStyle(fontSize: 13, color: Color(0xFF928EB9)),
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF1E1E58)),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
+      body: FutureBuilder<List<Producto>>(
+        future: _futuroProductos,
+        builder: (context, snapshot) {
+          final productos = snapshot.data ?? const <Producto>[];
+          final categorias = ProductoService.categoriasDe(productos);
+
+          final q = busqueda.trim().toLowerCase();
+          final lista = productos.where((p) {
+            final okCategoria = categoriaSeleccionada == 'Todos' ||
+                p.categoria == categoriaSeleccionada;
+            final okTexto = q.isEmpty ||
+                p.nombre.toLowerCase().contains(q) ||
+                p.marca.toLowerCase().contains(q);
+            return okCategoria && okTexto;
+          }).toList();
+
+          return RefreshIndicator(
+            onRefresh: _recargar,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                const Text('Catálogo',
+                    style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1E1E58))),
+                const SizedBox(height: 14),
+                TextField(
+                  onChanged: (v) => setState(() => busqueda = v),
+                  style:
+                      const TextStyle(fontSize: 14, color: Color(0xFF1E1E58)),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar cortes, salmón, camarones...',
+                    hintStyle: const TextStyle(
+                        fontSize: 13, color: Color(0xFF928EB9)),
+                    prefixIcon:
+                        const Icon(Icons.search, color: Color(0xFF1E1E58)),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: EdgeInsets.zero,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _chipsCategorias(categorias),
+                const SizedBox(height: 14),
+                _contenidoProductos(snapshot, lista),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          _chipsCategorias(),
-          const SizedBox(height: 14),
-          if (lista.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text('No encontramos productos',
-                    style: TextStyle(color: Color(0xFF928EB9))),
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: lista.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.6,
-              ),
-              itemBuilder: (context, index) {
-                final Producto p = lista[index];
-                return GestureDetector(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => DetalleProductoScreen(producto: p))),
-                  child: ProductoCard(producto: p),
-                );
-              },
-            ),
-        ],
+          );
+        },
       ),
       bottomNavigationBar: _barraInferior(),
+    );
+  }
+
+  Widget _contenidoProductos(
+      AsyncSnapshot<List<Producto>> snapshot, List<Producto> lista) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Cargando();
+    }
+    if (snapshot.hasError) {
+      return ErrorCarga(
+        mensaje: snapshot.error.toString().replaceFirst('Exception: ', ''),
+        onReintentar: _recargar,
+      );
+    }
+    if (lista.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(
+          child: Text('No encontramos productos',
+              style: TextStyle(color: Color(0xFF928EB9))),
+        ),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: lista.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.6,
+      ),
+      itemBuilder: (context, index) {
+        final p = lista[index];
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => DetalleProductoScreen(producto: p))),
+          child: ProductoCard(producto: p),
+        );
+      },
     );
   }
 }

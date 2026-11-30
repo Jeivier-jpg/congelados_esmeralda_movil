@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:congelados_esmeralda_movil/widgets/imagen_flexible.dart';
 
 class BannerPromocion extends StatelessWidget {
   final String etiqueta;
   final String titulo;
   final String subtitulo;
-  final String? imagenUrl; // foto de fondo opcional
+  /// Foto de fondo opcional: 'assets/banners/promo.jpg', ruta del servidor
+  /// o URL completa.
+  final String? imagen;
   final VoidCallback? onTap;
 
   const BannerPromocion({
@@ -12,7 +15,7 @@ class BannerPromocion extends StatelessWidget {
     this.etiqueta = '20% OFF primera compra',
     this.titulo = 'Promociones y paquetes',
     this.subtitulo = 'Usa el cupón ESMERALDA20',
-    this.imagenUrl,
+    this.imagen,
     this.onTap,
   });
 
@@ -32,12 +35,8 @@ class BannerPromocion extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             // Foto de fondo (si hay) con capa morada encima
-            if (imagenUrl != null && imagenUrl!.isNotEmpty)
-              Image.network(
-                imagenUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stack) => const SizedBox(),
-              ),
+            if (imagen != null && imagen!.isNotEmpty)
+              ImagenFlexible(ruta: imagen),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

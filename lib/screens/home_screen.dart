@@ -4,6 +4,8 @@ import 'package:congelados_esmeralda_movil/screens/catalogo_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/detalle_producto_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/mis_pedidos_screen.dart';
 import 'package:congelados_esmeralda_movil/widgets/producto_card.dart';
+import 'package:congelados_esmeralda_movil/widgets/estado_carga.dart';
+import 'package:congelados_esmeralda_movil/services/producto_service.dart';
 import 'package:congelados_esmeralda_movil/widgets/banner_promocion.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,12 +18,24 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String categoriaSeleccionada = 'Todos';
 
-  final List<String> categorias = const [
-    'Todos',
-    'Vacuno',
-    'Pork & Cerdo',
-    'Mariscos',
-  ];
+  late Future<List<Producto>> _futuroProductos;
+
+  @override
+  void initState() {
+    super.initState();
+    _futuroProductos = ProductoService.obtenerProductos();
+  }
+
+  /// Vuelve a pedir los productos a la API (botón Reintentar / jalar hacia abajo).
+  Future<void> _recargar() async {
+    final futuro = ProductoService.obtenerProductos(recargar: true);
+    setState(() => _futuroProductos = futuro);
+    try {
+      await futuro;
+    } catch (_) {
+      // El error ya se muestra en pantalla.
+    }
+  }
 
   PreferredSizeWidget _barraSuperior() {
     return AppBar(
@@ -125,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _chipsCategorias() {
+  Widget _chipsCategorias(List<String> categorias) {
     return SizedBox(
       height: 38,
       child: ListView.separated(
@@ -192,69 +206,97 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lista = categoriaSeleccionada == 'Todos'
-        ? productos
-        : productos.where((p) => p.categoria == categoriaSeleccionada).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FB),
       appBar: _barraSuperior(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          // 1. Buscador
-          _buscador(),
-          const SizedBox(height: 18),
+      body: FutureBuilder<List<Producto>>(
+        future: _futuroProductos,
+        builder: (context, snapshot) {
+          final productos = snapshot.data ?? const <Producto>[];
+          final categorias = ProductoService.categoriasDe(productos);
+          final lista = categoriaSeleccionada == 'Todos'
+              ? productos
+              : productos
+                  .where((p) => p.categoria == categoriaSeleccionada)
+                  .toList();
 
-          // 2. Filtros (categorías)
-          _tituloSeccion('Categorías', onVerTodo: _irACatalogo),
-          const SizedBox(height: 10),
-          _chipsCategorias(),
-          const SizedBox(height: 16),
+          return RefreshIndicator(
+            onRefresh: _recargar,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                // 1. Buscador
+                _buscador(),
+                const SizedBox(height: 18),
 
-          // 3. Cuadro morado de descuentos
-          BannerPromocion(
-            etiqueta: '20% OFF primera compra',
-            titulo: 'Selección Black Angus',
-            subtitulo: 'Usa el cupón ESMERALDA20',
-            onTap: _irACatalogo,
-          ),
-          const SizedBox(height: 20),
+                // 2. Filtros (categorías que vienen de la BD)
+                _tituloSeccion('Categorías', onVerTodo: _irACatalogo),
+                const SizedBox(height: 10),
+                _chipsCategorias(categorias),
+                const SizedBox(height: 16),
 
-          // 4. Productos
-          _tituloSeccion('Cortes destacados'),
-          const SizedBox(height: 12),
-          if (lista.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Text('No hay productos en esta categoría',
-                    style: TextStyle(color: Color(0xFF928EB9))),
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: lista.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.6,
-              ),
-              itemBuilder: (context, index) {
-                final p = lista[index];
-                return GestureDetector(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => DetalleProductoScreen(producto: p))),
-                  child: ProductoCard(producto: p),
-                );
-              },
+                // 3. Cuadro morado de descuentos (con tu foto de fondo)
+                BannerPromocion(
+                  etiqueta: '20% OFF primera compra',
+                  titulo: 'Selección Black Angus',
+                  subtitulo: 'Usa el cupón ESMERALDA20',
+                  imagen: 'assets/banners/promo.jpg',
+                  onTap: _irACatalogo,
+                ),
+                const SizedBox(height: 20),
+
+                // 4. Productos
+                _tituloSeccion('Cortes destacados'),
+                const SizedBox(height: 12),
+                _contenidoProductos(snapshot, lista),
+              ],
             ),
-        ],
+          );
+        },
       ),
       bottomNavigationBar: _barraInferior(),
+    );
+  }
+
+  Widget _contenidoProductos(
+      AsyncSnapshot<List<Producto>> snapshot, List<Producto> lista) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Cargando();
+    }
+    if (snapshot.hasError) {
+      return ErrorCarga(
+        mensaje: snapshot.error.toString().replaceFirst('Exception: ', ''),
+        onReintentar: _recargar,
+      );
+    }
+    if (lista.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(
+          child: Text('No hay productos en esta categoría',
+              style: TextStyle(color: Color(0xFF928EB9))),
+        ),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: lista.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.6,
+      ),
+      itemBuilder: (context, index) {
+        final p = lista[index];
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => DetalleProductoScreen(producto: p))),
+          child: ProductoCard(producto: p),
+        );
+      },
     );
   }
 }
