@@ -10,10 +10,11 @@ class Producto {
   final int stock;
   final int stockMinimo;
 
-  /// Foto del producto. Puede ser:
-  ///  - una foto tuya dentro de la app:  "assets/productos/tomahawk.jpg"
-  ///  - una ruta del servidor:           "img/tomahawk.jpg"
-  ///  - una URL completa:                "https://.../tomahawk.jpg"
+  /// Foto del producto (columna `imagen`). Puede ser:
+  ///  - una ruta del servidor:           "uploads/productos/arrachera.jpg"
+  ///  - solo el nombre del archivo:      "arrachera.jpg"
+  ///  - una foto dentro de la app:       "assets/productos/arrachera.jpg"
+  ///  - una URL completa:                "https://.../arrachera.jpg"
   /// Si es null se muestra el ícono de la categoría.
   final String? imagen;
 
@@ -60,18 +61,33 @@ class Producto {
   bool get agotado => stock <= 0;
   bool get pocoStock => !agotado && stock <= stockMinimo;
 
-  String get precioTexto => formatearPrecio(precio);
+  /// Tu BD crea los productos con precio 0.00: se muestra "Sin precio".
+  String get precioTexto =>
+      precio > 0 ? formatearPrecio(precio) : 'Sin precio';
   String? get precioAnteriorTexto =>
       precioAnterior == null ? null : formatearPrecio(precioAnterior!);
 
-  /// Ícono de respaldo cuando no hay foto.
+  /// Categoría con acentos para mostrar ("Lacteos" -> "Lácteos").
+  String get categoriaTexto => nombreCategoria(categoria);
+
+  /// Ícono de respaldo cuando no hay foto (según el ENUM de la BD).
   IconData get icono {
-    final c = categoria.toLowerCase();
-    if (c.contains('marisco') || c.contains('pescado')) return Icons.set_meal;
-    if (c.contains('burger') || c.contains('hamburguesa')) {
-      return Icons.lunch_dining;
+    switch (categoria) {
+      case 'Carnes':
+        return Icons.restaurant;
+      case 'Pollo':
+        return Icons.egg_alt_outlined;
+      case 'Papas':
+        return Icons.fastfood_outlined;
+      case 'Botanas':
+        return Icons.local_pizza_outlined;
+      case 'Lacteos':
+        return Icons.icecream_outlined;
+      case 'Frutas':
+        return Icons.eco_outlined;
+      default:
+        return Icons.ac_unit;
     }
-    return Icons.restaurant;
   }
 
   // MySQL puede mandar DECIMAL como texto ("29740.00"), por eso se aceptan
@@ -85,6 +101,13 @@ class Producto {
     if (v is num) return v.toInt();
     return int.tryParse(v?.toString() ?? '') ?? 0;
   }
+}
+
+/// Nombre bonito de una categoría del ENUM de MySQL.
+/// El valor real ('Lacteos') se sigue usando para filtrar.
+String nombreCategoria(String valor) {
+  const conAcento = {'Lacteos': 'Lácteos'};
+  return conAcento[valor] ?? valor;
 }
 
 /// 29740 -> "$29.740" (mismo formato que ya usaba la app).

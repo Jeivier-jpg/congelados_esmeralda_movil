@@ -98,7 +98,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                     : const Color(0xFFE6E4F5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(cat,
+              child: Text(nombreCategoria(cat),
                   style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: activo ? Colors.white : const Color(0xFF1E1E58))),
@@ -177,7 +177,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   style:
                       const TextStyle(fontSize: 14, color: Color(0xFF1E1E58)),
                   decoration: InputDecoration(
-                    hintText: 'Buscar cortes, salmón, camarones...',
+                    hintText: 'Buscar arrachera, papas, nuggets...',
                     hintStyle: const TextStyle(
                         fontSize: 13, color: Color(0xFF928EB9)),
                     prefixIcon:

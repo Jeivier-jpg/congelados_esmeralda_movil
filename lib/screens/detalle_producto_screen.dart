@@ -136,13 +136,13 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Sobre este corte',
+                const Text('Sobre este producto',
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF1E1E58))),
                 const SizedBox(height: 10),
-                _fila(Icons.category_outlined, 'Categoría', p.categoria),
+                _fila(Icons.category_outlined, 'Categoría', p.categoriaTexto),
                 _fila(Icons.inventory_2_outlined, 'Disponibles',
                     p.agotado ? 'Agotado' : '${p.stock}'),
                 if (p.detalle.isNotEmpty)

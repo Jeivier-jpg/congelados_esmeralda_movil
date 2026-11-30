@@ -6,10 +6,16 @@
 class ApiConfig {
   static const String baseUrl = 'http://10.0.2.2:3000';
 
-  /// Arma la URL completa de una imagen que el servidor guarda como ruta
-  /// relativa, ej. "img/tomahawk.jpg" -> http://10.0.2.2:3000/img/tomahawk.jpg
+  /// Carpeta del servidor donde están las fotos de productos.
+  static const String carpetaFotos = 'uploads/productos';
+
+  /// Arma la URL completa de la columna `productos.imagen`:
+  ///  "uploads/productos/arrachera.jpg" -> http://10.0.2.2:3000/uploads/productos/arrachera.jpg
+  ///  "arrachera.jpg" (solo el nombre)  -> http://10.0.2.2:3000/uploads/productos/arrachera.jpg
   static String urlImagen(String ruta) {
-    final limpia = ruta.startsWith('/') ? ruta.substring(1) : ruta;
-    return '$baseUrl/$limpia';
+    var limpia = ruta.replaceAll('\\', '/');
+    if (limpia.startsWith('/')) limpia = limpia.substring(1);
+    if (!limpia.contains('/')) limpia = '$carpetaFotos/$limpia';
+    return '$baseUrl/${Uri.encodeFull(limpia)}';
   }
 }

@@ -1,5 +1,5 @@
 // API de productos para la app Congelados Esmeralda.
-// Lee la tabla `productos` de MySQL y sirve las fotos de public/img.
+// Lee la tabla `productos` de MySQL y sirve las fotos de uploads/productos.
 //
 //   npm install
 //   cp .env.example .env   (y pon tus datos de MySQL)
@@ -13,8 +13,9 @@ const mysql = require('mysql2/promise');
 const app = express();
 app.use(cors());
 
-// Fotos: public/img/tomahawk.jpg -> http://TU_IP:3000/img/tomahawk.jpg
-app.use('/img', express.static(path.join(__dirname, 'public', 'img')));
+// Fotos: api/uploads/productos/arrachera.jpg
+//   -> http://TU_IP:3000/uploads/productos/arrachera.jpg
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -29,7 +30,7 @@ const COLUMNAS =
   'id, nombre, categoria, precio, stock, stock_minimo, imagen, creado_at';
 
 // GET /api/productos            -> todos
-// GET /api/productos?categoria=Mariscos
+// GET /api/productos?categoria=Papas  (Carnes, Pollo, Papas, Botanas, Lacteos, Frutas)
 app.get('/api/productos', async (req, res) => {
   try {
     let sql = `SELECT ${COLUMNAS} FROM productos`;

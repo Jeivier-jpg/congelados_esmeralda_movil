@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Icon(Icons.search, color: Color(0xFF1E1E58)),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text('Buscar cortes, salmón, burgers...',
+                  child: Text('Buscar arrachera, papas, nuggets...',
                       overflow: TextOverflow.ellipsis,
                       style:
                           TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     : const Color(0xFFE6E4F5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(cat,
+              child: Text(nombreCategoria(cat),
                   style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: activo ? Colors.white : const Color(0xFF1E1E58))),
@@ -239,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 // 3. Cuadro morado de descuentos (con tu foto de fondo)
                 BannerPromocion(
                   etiqueta: '20% OFF primera compra',
-                  titulo: 'Selección Black Angus',
+                  titulo: 'Carnes, pollo y papas',
                   subtitulo: 'Usa el cupón ESMERALDA20',
                   imagen: 'assets/banners/promo.jpg',
                   onTap: _irACatalogo,
@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 20),
 
                 // 4. Productos
-                _tituloSeccion('Cortes destacados'),
+                _tituloSeccion('Productos'),
                 const SizedBox(height: 12),
                 _contenidoProductos(snapshot, lista),
               ],
