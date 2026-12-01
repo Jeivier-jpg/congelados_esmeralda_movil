@@ -1,21 +1,33 @@
 import 'package:congelados_esmeralda_movil/models/estado_pedido.dart';
 
-/// Un renglón del pedido (tabla `pedido_productos`).
 class ProductoPedido {
+  final int productoId;
   final String nombre;
   final int cantidad;
   final double precioUnitario;
+  final String? imagen;
 
   const ProductoPedido({
+    this.productoId = 0,
     required this.nombre,
     required this.cantidad,
     required this.precioUnitario,
+    this.imagen,
   });
+
+  factory ProductoPedido.fromJson(Map<String, dynamic> json) {
+    return ProductoPedido(
+      productoId: _aEntero(json['producto_id']),
+      nombre: (json['nombre'] ?? '').toString(),
+      cantidad: _aEntero(json['cantidad']),
+      precioUnitario: _aDouble(json['precio_unitario']),
+      imagen: json['imagen']?.toString(),
+    );
+  }
 
   double get subtotal => cantidad * precioUnitario;
 }
 
-/// Pedido del cliente (tabla `pedidos`).
 class Pedido {
   final int id;
   final String folio;
@@ -23,6 +35,15 @@ class Pedido {
   final EstadoPedido estado;
   final List<ProductoPedido> productos;
   final String direccionEntrega;
+  final String telefono;
+  final String metodoPago;
+  final bool pagado;
+  final DateTime? horaEntrega;
+  final DateTime? entregadoEn;
+  final DateTime? canceladoEn;
+  final String? motivoCancelacion;
+  final String? repartidor;
+  final String? unidad;
 
   const Pedido({
     required this.id,
@@ -31,10 +52,64 @@ class Pedido {
     required this.estado,
     required this.productos,
     required this.direccionEntrega,
+    this.telefono = '',
+    this.metodoPago = 'efectivo',
+    this.pagado = false,
+    this.horaEntrega,
+    this.entregadoEn,
+    this.canceladoEn,
+    this.motivoCancelacion,
+    this.repartidor,
+    this.unidad,
   });
+
+  factory Pedido.fromJson(Map<String, dynamic> json) {
+    final id = _aEntero(json['id']);
+    final productos = (json['productos'] as List? ?? const [])
+        .map((e) => ProductoPedido.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return Pedido(
+      id: id,
+      folio: (json['folio'] ?? 'CE-$id').toString(),
+      fecha: _aFecha(json['creado_at']) ?? DateTime.now(),
+      estado: EstadoPedido.desdeApi((json['estado'] ?? '').toString()),
+      productos: productos,
+      direccionEntrega: (json['direccion'] ?? '').toString(),
+      telefono: (json['telefono'] ?? '').toString(),
+      metodoPago: (json['metodo_pago'] ?? 'efectivo').toString(),
+      pagado: json['pagado'] == true || json['pagado'] == 1,
+      horaEntrega: _aFecha(json['hora_entrega']),
+      entregadoEn: _aFecha(json['entregado_at']),
+      canceladoEn: _aFecha(json['cancelado_at']),
+      motivoCancelacion: json['motivo_cancelacion']?.toString(),
+      repartidor: json['repartidor']?.toString(),
+      unidad: json['unidad']?.toString(),
+    );
+  }
 
   int get totalArticulos =>
       productos.fold(0, (suma, p) => suma + p.cantidad);
 
   double get total => productos.fold(0.0, (suma, p) => suma + p.subtotal);
+
+  String get metodoPagoTexto => switch (metodoPago) {
+        'transferencia' => 'Transferencia',
+        'tarjeta' => 'Tarjeta',
+        _ => 'Efectivo',
+      };
+}
+
+DateTime? _aFecha(dynamic v) {
+  if (v == null) return null;
+  return DateTime.tryParse(v.toString())?.toLocal();
+}
+
+double _aDouble(dynamic v) {
+  if (v is num) return v.toDouble();
+  return double.tryParse(v?.toString() ?? '') ?? 0;
+}
+
+int _aEntero(dynamic v) {
+  if (v is num) return v.toInt();
+  return int.tryParse(v?.toString() ?? '') ?? 0;
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/models/pedido.dart';
+import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/widgets/estado_chip.dart';
 
 class PedidoCard extends StatelessWidget {
@@ -25,17 +26,6 @@ class PedidoCard extends StatelessWidget {
     return '${f.day} ${_meses[f.month - 1]} ${f.year} · $hh:$mm';
   }
 
-  /// 29740 -> $29.740 (mismo formato que los precios del catálogo).
-  String _precio(double valor) {
-    final entero = valor.round().toString();
-    final buffer = StringBuffer();
-    for (var i = 0; i < entero.length; i++) {
-      if (i > 0 && (entero.length - i) % 3 == 0) buffer.write('.');
-      buffer.write(entero[i]);
-    }
-    return '\$$buffer';
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = pedido;
@@ -55,7 +45,6 @@ class PedidoCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Encabezado: ícono, folio, fecha y estado
             Row(
               children: [
                 Container(
@@ -90,7 +79,6 @@ class PedidoCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // Productos
             Text(
               resumen,
               maxLines: 2,
@@ -99,7 +87,6 @@ class PedidoCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
 
-            // Dirección
             Row(
               children: [
                 const Icon(Icons.location_on_outlined,
@@ -118,14 +105,13 @@ class PedidoCard extends StatelessWidget {
             ),
             const Divider(height: 24, color: Color(0xFFE6E4F5)),
 
-            // Total
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(articulos,
                     style: const TextStyle(
                         fontSize: 13, color: Color(0xFF928EB9))),
-                Text(_precio(p.total),
+                Text(formatearPrecio(p.total),
                     style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -133,7 +119,6 @@ class PedidoCard extends StatelessWidget {
               ],
             ),
 
-            // Botón solo para pedidos activos
             if (p.estado.esActivo && onVerSeguimiento != null) ...[
               const SizedBox(height: 12),
               SizedBox(

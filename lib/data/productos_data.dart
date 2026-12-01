@@ -1,9 +1,5 @@
 import 'package:congelados_esmeralda_movil/models/producto.dart';
 
-/// Productos de prueba para cuando no hay servidor
-/// (se usan si `ProductoService.usarDatosDeEjemplo = true`).
-/// Son los mismos de la base de datos; precio y stock son inventados solo
-/// para ver cómo se ve la app.
 const List<Producto> productosEjemplo = [
   Producto(
     id: 1,

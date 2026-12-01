@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/services/api_config.dart';
 
-/// Muestra una imagen sin importar de dónde venga:
-///  - "assets/..."      -> foto incluida en la app (Image.asset)
-///  - "http(s)://..."   -> URL completa (Image.network)
-///  - "img/foto.jpg"    -> ruta del servidor, se le pega ApiConfig.baseUrl
-/// Si no hay imagen o falla la carga, muestra [respaldo].
 class ImagenFlexible extends StatelessWidget {
   final String? ruta;
   final Widget respaldo;

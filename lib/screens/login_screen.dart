@@ -44,7 +44,6 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (_) => const HomeScreen()));
   }
 
-  /// Abre el registro; si se creó la cuenta, vuelve con el correo registrado.
   Future<void> _irARegistro() async {
     final correo = await Navigator.of(context).push<String>(
         MaterialPageRoute(builder: (_) => const RegistroScreen()));
@@ -140,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _correo,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: _decoracion('nombre@correo.cl'),
+                  decoration: _decoracion('nombre@correo.com'),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -205,39 +204,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           )
                         : const Text('Ingresar',
                             style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Row(
-                  children: [
-                    Expanded(child: Divider(color: Color(0xFFE6E4F5))),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text('o',
-                          style: TextStyle(
-                              fontSize: 12, color: Color(0xFF928EB9))),
-                    ),
-                    Expanded(child: Divider(color: Color(0xFFE6E4F5))),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _proximamente('Acceso con Google'),
-                    icon: const Icon(Icons.account_circle_outlined,
-                        color: Color(0xFF4B0082), size: 20),
-                    label: const Text('Continuar con Google',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E1E58))),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFFE6E4F5)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 120),

@@ -1,15 +1,13 @@
-import 'package:congelados_esmeralda_movil/data/local_storage.dart';
 import 'package:congelados_esmeralda_movil/models/usuario.dart';
+import 'package:congelados_esmeralda_movil/services/api_client.dart';
+import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
+import 'package:congelados_esmeralda_movil/services/storage_service.dart';
 
-/// Registro e inicio de sesión local: los usuarios están en [LocalStorage].
 class AuthService {
   static final RegExp _formatoCorreo = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
-  /// Usuario con la sesión iniciada (null si no hay sesión).
   static Usuario? usuarioActual;
 
-  /// Crea una cuenta nueva.
-  /// Devuelve un mensaje de error, o null si el registro fue exitoso.
   Future<String?> registrar(
       String nombre, String correo, String contrasena) async {
     final n = nombre.trim();
@@ -21,34 +19,82 @@ class AuthService {
       return 'La contraseña debe tener al menos 6 caracteres';
     }
 
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    if (LocalStorage.usuarios.any((u) => u.correo == c)) {
-      return 'Ya existe una cuenta con ese correo';
-    }
-    LocalStorage.usuarios.add(Usuario(nombre: n, correo: c));
-    LocalStorage.contrasenas[c] = contrasena;
-    return null;
+    return _entrar(() => ApiClient.post('/api/auth/registro',
+        {'nombre': n, 'correo': c, 'contrasena': contrasena}));
   }
 
-  /// Devuelve un mensaje de error, o null si el inicio de sesión fue exitoso.
   Future<String?> iniciarSesion(String correo, String contrasena) async {
     final c = correo.trim().toLowerCase();
 
     if (!_formatoCorreo.hasMatch(c)) return 'Ingresa un correo válido';
     if (contrasena.isEmpty) return 'Ingresa tu contraseña';
 
-    await Future.delayed(const Duration(milliseconds: 500));
+    return _entrar(() => ApiClient.post(
+        '/api/auth/login', {'correo': c, 'contrasena': contrasena}));
+  }
 
-    final usuarios = LocalStorage.usuarios.where((u) => u.correo == c);
-    if (usuarios.isEmpty || LocalStorage.contrasenas[c] != contrasena) {
-      return 'Correo o contraseña incorrectos';
+  Future<String?> _entrar(Future<dynamic> Function() peticion) async {
+    try {
+      final datos = await peticion() as Map<String, dynamic>;
+      final token = datos['token'].toString();
+      ApiClient.token = token;
+      usuarioActual =
+          Usuario.fromJson(datos['usuario'] as Map<String, dynamic>);
+      await StorageService.guardarToken(token);
+      return null;
+    } catch (e) {
+      return _mensaje(e);
     }
-    usuarioActual = usuarios.first;
-    return null;
   }
 
-  void cerrarSesion() {
-    usuarioActual = null;
+  static Future<bool> restaurarSesion() async {
+    final token = await StorageService.leerToken();
+    if (token == null || token.isEmpty) return false;
+    ApiClient.token = token;
+    try {
+      await refrescarUsuario();
+      return true;
+    } on SesionExpiradaException {
+      await cerrarSesion();
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
+
+  static Future<Usuario> refrescarUsuario() async {
+    final datos = await ApiClient.get('/api/auth/yo');
+    return usuarioActual = Usuario.fromJson(datos as Map<String, dynamic>);
+  }
+
+  static Future<Usuario> actualizarPerfil({
+    required String nombre,
+    required String telefono,
+    required String direccion,
+  }) async {
+    final datos = await ApiClient.put('/api/perfil', {
+      'nombre': nombre.trim(),
+      'telefono': telefono.trim(),
+      'direccion': direccion.trim(),
+    });
+    return usuarioActual = Usuario.fromJson(datos as Map<String, dynamic>);
+  }
+
+  static Future<void> cambiarContrasena(String actual, String nueva) async {
+    if (nueva.length < 6) {
+      throw Exception('La contraseña nueva debe tener al menos 6 caracteres');
+    }
+    await ApiClient.put(
+        '/api/perfil/contrasena', {'actual': actual, 'nueva': nueva});
+  }
+
+  static Future<void> cerrarSesion() async {
+    usuarioActual = null;
+    ApiClient.token = null;
+    CarritoService.instancia.vaciar();
+    await StorageService.borrarToken();
+  }
+
+  static String _mensaje(Object e) =>
+      e.toString().replaceFirst('Exception: ', '');
 }

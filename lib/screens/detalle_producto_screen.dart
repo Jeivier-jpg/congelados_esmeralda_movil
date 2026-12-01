@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
+import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
 import 'package:congelados_esmeralda_movil/widgets/imagen_flexible.dart';
 
 class DetalleProductoScreen extends StatefulWidget {
@@ -17,8 +18,10 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
 
   Producto get p => widget.producto;
 
-  /// No se puede pedir más de lo que hay en stock.
-  int get _maximo => p.stock < _maxPorPedido ? p.stock : _maxPorPedido;
+  int get _maximo {
+    final disponible = p.stock - CarritoService.instancia.cantidadDe(p.id);
+    return disponible < _maxPorPedido ? disponible : _maxPorPedido;
+  }
 
   void _cambiarCantidad(int nueva) {
     if (_maximo < 1) return;
@@ -26,14 +29,17 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
   }
 
   void _agregar() {
+    final agregados = CarritoService.instancia.agregar(p, cantidad);
     final messenger = ScaffoldMessenger.of(context);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('$cantidad × ${p.nombre} agregado al carrito'),
+        content: Text(agregados > 0
+            ? '$agregados × ${p.nombre} agregado al carrito'
+            : 'Ya tienes en el carrito todo el stock de ${p.nombre}'),
         duration: const Duration(seconds: 2),
       ));
-    Navigator.of(context).pop();
+    if (agregados > 0) Navigator.of(context).pop();
   }
 
   @override
@@ -188,11 +194,13 @@ class _DetalleProductoScreenState extends State<DetalleProductoScreen> {
                 child: SizedBox(
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: p.agotado ? null : _agregar,
+                    onPressed: p.agotado || _maximo < 1 ? null : _agregar,
                     icon: const Icon(Icons.shopping_bag_outlined, size: 18),
                     label: Text(
                         p.agotado
                             ? 'Agotado'
+                            : _maximo < 1
+                            ? 'Ya está todo en tu carrito'
                             : 'Agregar · ${formatearPrecio(total)}',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     style: FilledButton.styleFrom(

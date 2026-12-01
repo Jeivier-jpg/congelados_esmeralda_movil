@@ -1,10 +1,4 @@
--- Pon precio, stock y foto a cada producto.
--- 1) Copia cada foto a  api/uploads/productos/  con el nombre de abajo
---    (o cambia el nombre aquí para que coincida con tu archivo).
--- 2) Cambia los 0.00 y 0 por el precio y el stock reales y ejecuta el script.
-
 USE congelados_esmeralda;
--- Workbench bloquea UPDATE sin llave primaria en el WHERE; esto lo permite.
 SET SQL_SAFE_UPDATES = 0;
 
 UPDATE productos SET precio = 0.00, stock = 0, imagen = 'uploads/productos/fresas_congeladas_penoli.jpg' WHERE nombre = 'Fresas Congeladas Penoli';

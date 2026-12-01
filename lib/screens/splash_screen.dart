@@ -1,5 +1,6 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:congelados_esmeralda_movil/services/auth_service.dart';
+import 'package:congelados_esmeralda_movil/screens/home_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -10,22 +11,22 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2200), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const LoginScreen()));
-    });
+    _arrancar();
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  Future<void> _arrancar() async {
+    final resultados = await Future.wait([
+      AuthService.restaurarSesion(),
+      Future.delayed(const Duration(milliseconds: 1500), () => true),
+    ]);
+    if (!mounted) return;
+    final Widget destino =
+        resultados.first ? const HomeScreen() : const LoginScreen();
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => destino));
   }
 
   @override
@@ -52,9 +53,6 @@ class _SplashScreenState extends State<SplashScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: Colors.white)),
-            const SizedBox(height: 6),
-            const Text('Carnes y mariscos seleccionados',
-                style: TextStyle(fontSize: 13, color: Color(0xFFDCD6F0))),
           ],
         ),
       ),

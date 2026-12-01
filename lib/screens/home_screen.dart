@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/catalogo_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/detalle_producto_screen.dart';
-import 'package:congelados_esmeralda_movil/screens/mis_pedidos_screen.dart';
 import 'package:congelados_esmeralda_movil/widgets/producto_card.dart';
 import 'package:congelados_esmeralda_movil/widgets/estado_carga.dart';
 import 'package:congelados_esmeralda_movil/services/producto_service.dart';
-import 'package:congelados_esmeralda_movil/widgets/banner_promocion.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,14 +25,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _futuroProductos = ProductoService.obtenerProductos();
   }
 
-  /// Vuelve a pedir los productos a la API (botón Reintentar / jalar hacia abajo).
   Future<void> _recargar() async {
     final futuro = ProductoService.obtenerProductos(recargar: true);
     setState(() => _futuroProductos = futuro);
     try {
       await futuro;
     } catch (_) {
-      // El error ya se muestra en pantalla.
     }
   }
 
@@ -63,8 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: const [
-        Icon(Icons.notifications_none, color: Color(0xFF1E1E58)),
-        SizedBox(width: 12),
         Padding(
           padding: EdgeInsets.only(right: 16),
           child: CircleAvatar(
@@ -73,45 +68,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Icon(Icons.person_outline,
                 color: Color(0xFF4B0082), size: 20),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buscador() {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.search, color: Color(0xFF1E1E58)),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text('Buscar arrachera, papas, nuggets...',
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          height: 48,
-          width: 48,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(Icons.tune, color: Color(0xFF1E1E58)),
         ),
       ],
     );
@@ -176,34 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
         MaterialPageRoute(builder: (_) => const CatalogoScreen()));
   }
 
-  Widget _barraInferior() {
-    return BottomNavigationBar(
-      type: BottomNavigationBarType.fixed,
-      currentIndex: 0,
-      onTap: (i) {
-        if (i == 1) {
-          _irACatalogo();
-        } else if (i == 2) {
-          Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const MisPedidosScreen()));
-        }
-      },
-      backgroundColor: Colors.white,
-      selectedItemColor: const Color(0xFF4B0082),
-      unselectedItemColor: const Color(0xFF928EB9),
-      selectedFontSize: 11,
-      unselectedFontSize: 11,
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Inicio'),
-        BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: 'Catálogo'),
-        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
-        BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_bag_outlined), label: 'Carrito'),
-        BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -226,27 +154,10 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                // 1. Buscador
-                _buscador(),
-                const SizedBox(height: 18),
-
-                // 2. Filtros (categorías que vienen de la BD)
                 _tituloSeccion('Categorías', onVerTodo: _irACatalogo),
                 const SizedBox(height: 10),
                 _chipsCategorias(categorias),
-                const SizedBox(height: 16),
-
-                // 3. Cuadro morado de descuentos (con tu foto de fondo)
-                BannerPromocion(
-                  etiqueta: '20% OFF primera compra',
-                  titulo: 'Carnes, pollo y papas',
-                  subtitulo: 'Usa el cupón ESMERALDA20',
-                  imagen: 'assets/banners/promo.jpg',
-                  onTap: _irACatalogo,
-                ),
                 const SizedBox(height: 20),
-
-                // 4. Productos
                 _tituloSeccion('Productos'),
                 const SizedBox(height: 12),
                 _contenidoProductos(snapshot, lista),
@@ -255,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
-      bottomNavigationBar: _barraInferior(),
+      bottomNavigationBar: const BarraNavegacion(indiceActual: 0),
     );
   }
 

@@ -1,7 +1,6 @@
 import 'package:congelados_esmeralda_movil/models/estado_pedido.dart';
 import 'package:congelados_esmeralda_movil/models/pedido.dart';
 
-/// Pedidos de prueba mientras no está conectada la API.
 final List<Pedido> pedidosEjemplo = [
   Pedido(
     id: 1045,

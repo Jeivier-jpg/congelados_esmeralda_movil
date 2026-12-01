@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Producto del catálogo (tabla `productos`).
 class Producto {
-  // ----- Columnas de la tabla `productos` -----
   final int id;
   final String nombre;
   final String categoria;
@@ -10,15 +8,8 @@ class Producto {
   final int stock;
   final int stockMinimo;
 
-  /// Foto del producto (columna `imagen`). Puede ser:
-  ///  - una ruta del servidor:           "uploads/productos/arrachera.jpg"
-  ///  - solo el nombre del archivo:      "arrachera.jpg"
-  ///  - una foto dentro de la app:       "assets/productos/arrachera.jpg"
-  ///  - una URL completa:                "https://.../arrachera.jpg"
-  /// Si es null se muestra el ícono de la categoría.
   final String? imagen;
 
-  // ----- Datos opcionales solo para la vista (no están en la BD) -----
   final String marca;
   final String detalle;
   final double? precioAnterior;
@@ -38,8 +29,6 @@ class Producto {
     this.etiqueta,
   });
 
-  /// Convierte un producto que manda la API (JSON) en un [Producto].
-  /// Los nombres de las llaves son los de las columnas de MySQL.
   factory Producto.fromJson(Map<String, dynamic> json) {
     return Producto(
       id: _aEntero(json['id']),
@@ -61,16 +50,13 @@ class Producto {
   bool get agotado => stock <= 0;
   bool get pocoStock => !agotado && stock <= stockMinimo;
 
-  /// Tu BD crea los productos con precio 0.00: se muestra "Sin precio".
   String get precioTexto =>
       precio > 0 ? formatearPrecio(precio) : 'Sin precio';
   String? get precioAnteriorTexto =>
       precioAnterior == null ? null : formatearPrecio(precioAnterior!);
 
-  /// Categoría con acentos para mostrar ("Lacteos" -> "Lácteos").
   String get categoriaTexto => nombreCategoria(categoria);
 
-  /// Ícono de respaldo cuando no hay foto (según el ENUM de la BD).
   IconData get icono {
     switch (categoria) {
       case 'Carnes':
@@ -90,8 +76,6 @@ class Producto {
     }
   }
 
-  // MySQL puede mandar DECIMAL como texto ("29740.00"), por eso se aceptan
-  // números y textos.
   static double _aDouble(dynamic v) {
     if (v is num) return v.toDouble();
     return double.tryParse(v?.toString() ?? '') ?? 0;
@@ -103,20 +87,20 @@ class Producto {
   }
 }
 
-/// Nombre bonito de una categoría del ENUM de MySQL.
-/// El valor real ('Lacteos') se sigue usando para filtrar.
 String nombreCategoria(String valor) {
   const conAcento = {'Lacteos': 'Lácteos'};
   return conAcento[valor] ?? valor;
 }
 
-/// 29740 -> "$29.740" (mismo formato que ya usaba la app).
 String formatearPrecio(num valor) {
-  final s = valor.round().toString();
+  final centavos = (valor * 100).round();
+  final signo = centavos < 0 ? '-' : '';
+  final entero = (centavos.abs() ~/ 100).toString();
+  final decimales = (centavos.abs() % 100).toString().padLeft(2, '0');
   final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
+  for (var i = 0; i < entero.length; i++) {
+    if (i > 0 && (entero.length - i) % 3 == 0) buf.write(',');
+    buf.write(entero[i]);
   }
-  return '\$$buf';
+  return '$signo\$$buf.$decimales';
 }

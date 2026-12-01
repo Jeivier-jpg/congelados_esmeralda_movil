@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Estados posibles de un pedido.
-/// `valorApi` es el texto que se guarda en MySQL (columna `pedidos.estado`).
 enum EstadoPedido {
   pendiente('pendiente', 'Pendiente', Color(0xFFFFF1D6), Color(0xFF8A5A00),
       Icons.schedule),
@@ -27,14 +25,12 @@ enum EstadoPedido {
   final Color colorTexto;
   final IconData icono;
 
-  /// Activos: los que todavía no terminan (van en la pestaña "Activos").
   bool get esActivo =>
       this == pendiente ||
       this == requiereConfirmacion ||
       this == confirmado ||
       this == enCamino;
 
-  /// Convierte el texto que manda la API en un EstadoPedido.
   static EstadoPedido desdeApi(String valor) {
     return EstadoPedido.values.firstWhere(
       (e) => e.valorApi == valor,

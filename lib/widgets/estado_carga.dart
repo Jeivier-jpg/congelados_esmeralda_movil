@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Círculo de carga mientras llegan los productos.
 class Cargando extends StatelessWidget {
   const Cargando({super.key});
 
@@ -15,7 +14,6 @@ class Cargando extends StatelessWidget {
   }
 }
 
-/// Mensaje de error con botón para volver a intentar.
 class ErrorCarga extends StatelessWidget {
   final String mensaje;
   final VoidCallback onReintentar;

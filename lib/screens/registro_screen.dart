@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:congelados_esmeralda_movil/screens/home_screen.dart';
 import 'package:congelados_esmeralda_movil/services/auth_service.dart';
 
-/// Crea una cuenta. Al terminar vuelve al login devolviendo el correo
-/// registrado.
 class RegistroScreen extends StatefulWidget {
   const RegistroScreen({super.key});
 
@@ -49,8 +48,8 @@ class _RegistroScreenState extends State<RegistroScreen> {
       });
       return;
     }
-    // Vuelve al login con el correo recién registrado.
-    Navigator.of(context).pop(_correo.text.trim().toLowerCase());
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
   }
 
   InputDecoration _decoracion(String hint, {Widget? sufijo}) {

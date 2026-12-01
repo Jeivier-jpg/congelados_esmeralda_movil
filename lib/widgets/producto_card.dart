@@ -86,7 +86,6 @@ class ProductoCard extends StatelessWidget {
       ),
     );
   }
-  /// Foto del producto (asset, servidor o URL); si no hay, el ícono.
   Widget _buildImagen(Producto p) {
     return ImagenFlexible(
       ruta: p.imagen,

@@ -1,30 +1,34 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:congelados_esmeralda_movil/main.dart';
+import 'package:congelados_esmeralda_movil/models/producto.dart';
+import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  const arrachera = Producto(
+      id: 2, nombre: 'Arrachera Susazón', categoria: 'Carnes', precio: 134, stock: 2);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() => CarritoService.instancia.vaciar());
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('El carrito no deja pedir más de lo que hay en stock', () {
+    final carrito = CarritoService.instancia;
+    expect(carrito.agregar(arrachera, 1), 1);
+    expect(carrito.agregar(arrachera, 5), 1);
+    expect(carrito.cantidadDe(arrachera.id), 2);
+    expect(carrito.total, 268);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Al recargar productos se ajusta la cantidad al stock nuevo', () {
+    final carrito = CarritoService.instancia;
+    carrito.agregar(arrachera, 2);
+    carrito.actualizarProductos(const [
+      Producto(id: 2, nombre: 'Arrachera Susazón', categoria: 'Carnes', precio: 134, stock: 1),
+    ]);
+    expect(carrito.cantidadDe(arrachera.id), 1);
+  });
+
+  test('Los precios salen con formato de México', () {
+    expect(formatearPrecio(134), '\$134.00');
+    expect(formatearPrecio(1234.5), '\$1,234.50');
+    expect(formatearPrecio(29740), '\$29,740.00');
   });
 }
