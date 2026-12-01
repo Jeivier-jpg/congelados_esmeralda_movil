@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
-
 import 'package:congelados_esmeralda_movil/models/item_carrito.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
 
+/// Carrito compartido por toda la app (se guarda en memoria).
+/// Las pantallas lo escuchan con ListenableBuilder para redibujarse solas.
 class CarritoService extends ChangeNotifier {
   CarritoService._();
-
   static final CarritoService instancia = CarritoService._();
+
+  /// Máximo de unidades de un mismo producto por pedido.
+  static const int maxPorProducto = 10;
 
   final List<ItemCarrito> _items = [];
 
@@ -14,60 +17,56 @@ class CarritoService extends ChangeNotifier {
 
   bool get estaVacio => _items.isEmpty;
 
-  int get totalArticulos => _items.fold(0, (suma, i) => suma + i.cantidad);
+  int get totalArticulos =>
+      _items.fold(0, (suma, item) => suma + item.cantidad);
 
-  double get total => _items.fold(0.0, (suma, i) => suma + i.subtotal);
+  int get subtotal => _items.fold(0, (suma, item) => suma + item.subtotal);
 
-  int cantidadDe(int productoId) {
-    for (final i in _items) {
-      if (i.producto.id == productoId) return i.cantidad;
+  /// Por ahora el envío es gratis.
+  int get costoEnvio => 0;
+
+  int get total => subtotal + costoEnvio;
+
+  ItemCarrito? _buscar(Producto producto) {
+    for (final item in _items) {
+      if (item.producto.nombre == producto.nombre) return item;
     }
-    return 0;
+    return null;
   }
 
-  int agregar(Producto producto, int cantidad) {
-    final enCarrito = cantidadDe(producto.id);
-    final disponible = producto.stock - enCarrito;
-    final aAgregar = cantidad > disponible ? disponible : cantidad;
-    if (aAgregar <= 0) return 0;
-
-    final i = _items.indexWhere((e) => e.producto.id == producto.id);
-    if (i >= 0) {
-      _items[i] = ItemCarrito(producto: producto, cantidad: enCarrito + aAgregar);
-    } else {
-      _items.add(ItemCarrito(producto: producto, cantidad: aAgregar));
+  /// Agrega unidades. Si el producto ya estaba, suma a lo que había.
+  /// Devuelve la cantidad final de ese producto en el carrito.
+  int agregar(Producto producto, {int cantidad = 1}) {
+    final existente = _buscar(producto);
+    if (existente != null) {
+      existente.cantidad =
+          (existente.cantidad + cantidad).clamp(1, maxPorProducto);
+      notifyListeners();
+      return existente.cantidad;
     }
+    final nuevo = ItemCarrito(
+      producto: producto,
+      cantidad: cantidad.clamp(1, maxPorProducto),
+    );
+    _items.add(nuevo);
     notifyListeners();
-    return aAgregar;
+    return nuevo.cantidad;
   }
 
-  void cambiarCantidad(int productoId, int cantidad) {
-    final i = _items.indexWhere((e) => e.producto.id == productoId);
-    if (i < 0) return;
+  /// Cambia la cantidad. Con 0 o menos se quita el producto.
+  void cambiarCantidad(Producto producto, int cantidad) {
+    final item = _buscar(producto);
+    if (item == null) return;
     if (cantidad <= 0) {
-      _items.removeAt(i);
+      _items.remove(item);
     } else {
-      final item = _items[i];
-      item.cantidad =
-          cantidad > item.producto.stock ? item.producto.stock : cantidad;
+      item.cantidad = cantidad.clamp(1, maxPorProducto);
     }
     notifyListeners();
   }
 
-  void quitar(int productoId) => cambiarCantidad(productoId, 0);
-
-  void actualizarProductos(List<Producto> productos) {
-    final porId = {for (final p in productos) p.id: p};
-    for (var i = _items.length - 1; i >= 0; i--) {
-      final nuevo = porId[_items[i].producto.id];
-      if (nuevo == null || nuevo.stock <= 0) {
-        _items.removeAt(i);
-        continue;
-      }
-      final cantidad =
-          _items[i].cantidad > nuevo.stock ? nuevo.stock : _items[i].cantidad;
-      _items[i] = ItemCarrito(producto: nuevo, cantidad: cantidad);
-    }
+  void quitar(Producto producto) {
+    _items.removeWhere((item) => item.producto.nombre == producto.nombre);
     notifyListeners();
   }
 

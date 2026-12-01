@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:congelados_esmeralda_movil/screens/seguimiento_pedido_screen.dart';
-import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
+import 'package:congelados_esmeralda_movil/screens/carrito_screen.dart';
 import 'package:congelados_esmeralda_movil/models/pedido.dart';
 import 'package:congelados_esmeralda_movil/services/pedido_service.dart';
 import 'package:congelados_esmeralda_movil/widgets/pedido_card.dart';
@@ -128,6 +127,38 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
               style: const TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
         ],
       ),
+    );
+  }
+
+  Widget _barraInferior() {
+    return BottomNavigationBar(
+      type: BottomNavigationBarType.fixed,
+      currentIndex: 2,
+      onTap: (i) {
+        if (i == 0) {
+          Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const HomeScreen()));
+        } else if (i == 1) {
+          Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const CatalogoScreen()));
+        } else if (i == 3) {
+          Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const CarritoScreen()));
+        }
+      },
+      backgroundColor: Colors.white,
+      selectedItemColor: const Color(0xFF4B0082),
+      unselectedItemColor: const Color(0xFF928EB9),
+      selectedFontSize: 11,
+      unselectedFontSize: 11,
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Inicio'),
+        BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: 'Catálogo'),
+        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_bag_outlined), label: 'Carrito'),
+        BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
+      ],
     );
   }
 

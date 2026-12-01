@@ -1,347 +1,288 @@
 import 'package:flutter/material.dart';
-
-import 'package:congelados_esmeralda_movil/models/item_carrito.dart';
-import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/catalogo_screen.dart';
-import 'package:congelados_esmeralda_movil/screens/pedido_enviado_screen.dart';
-import 'package:congelados_esmeralda_movil/services/auth_service.dart';
+import 'package:congelados_esmeralda_movil/screens/home_screen.dart';
+import 'package:congelados_esmeralda_movil/screens/mis_pedidos_screen.dart';
 import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
-import 'package:congelados_esmeralda_movil/services/pedido_service.dart';
-import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
-import 'package:congelados_esmeralda_movil/widgets/imagen_flexible.dart';
+import 'package:congelados_esmeralda_movil/utils/formato.dart';
+import 'package:congelados_esmeralda_movil/widgets/item_carrito_tile.dart';
 
-class CarritoScreen extends StatefulWidget {
+class CarritoScreen extends StatelessWidget {
   const CarritoScreen({super.key});
 
-  @override
-  State<CarritoScreen> createState() => _CarritoScreenState();
-}
+  CarritoService get _carrito => CarritoService.instancia;
 
-class _CarritoScreenState extends State<CarritoScreen> {
-  static const _morado = Color(0xFF4B0082);
-  static const _azul = Color(0xFF1E1E58);
-  static const _gris = Color(0xFF928EB9);
-
-  static const _metodos = {
-    'efectivo': 'Efectivo',
-    'transferencia': 'Transferencia',
-    'tarjeta': 'Tarjeta',
-  };
-
-  final _carrito = CarritoService.instancia;
-  final _formKey = GlobalKey<FormState>();
-  final _direccion =
-      TextEditingController(text: AuthService.usuarioActual?.direccion ?? '');
-  final _telefono =
-      TextEditingController(text: AuthService.usuarioActual?.telefono ?? '');
-  String _metodoPago = 'efectivo';
-  bool _enviando = false;
-
-  @override
-  void dispose() {
-    _direccion.dispose();
-    _telefono.dispose();
-    super.dispose();
-  }
-
-  Future<void> _confirmar() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _enviando = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final navegador = Navigator.of(context);
-    try {
-      final pedido = await PedidoService.crearPedido(
-        direccion: _direccion.text,
-        telefono: _telefono.text,
-        metodoPago: _metodoPago,
-      );
-      navegador.pushReplacement(MaterialPageRoute(
-          builder: (_) => PedidoEnviadoScreen(pedido: pedido)));
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _enviando = false);
-      messenger.showSnackBar(SnackBar(
-        content: Text(e.toString().replaceFirst('Exception: ', '')),
-        backgroundColor: const Color(0xFF9B1C1C),
-        duration: const Duration(seconds: 4),
-      ));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text('Mi carrito',
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: _azul)),
-        actions: [
-          ListenableBuilder(
-            listenable: _carrito,
-            builder: (context, _) => _carrito.estaVacio
-                ? const SizedBox.shrink()
-                : TextButton(
-                    onPressed: _enviando ? null : _carrito.vaciar,
-                    child: const Text('Vaciar',
-                        style: TextStyle(color: _morado)),
-                  ),
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: _carrito,
-        builder: (context, _) =>
-            _carrito.estaVacio ? _vacio() : _contenido(),
-      ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _carrito,
-        builder: (context, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!_carrito.estaVacio) _barraConfirmar(),
-            const BarraNavegacion(indiceActual: 3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _vacio() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.shopping_bag_outlined, size: 64, color: _gris),
-            const SizedBox(height: 12),
-            const Text('Tu carrito está vacío',
-                style: TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold, color: _azul)),
-            const SizedBox(height: 4),
-            const Text('Agrega productos desde el catálogo',
-                style: TextStyle(fontSize: 13, color: _gris)),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const CatalogoScreen())),
-              style: FilledButton.styleFrom(backgroundColor: _morado),
-              child: const Text('Ir al catálogo'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _contenido() {
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+  PreferredSizeWidget _barraSuperior() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      automaticallyImplyLeading: false,
+      titleSpacing: 16,
+      title: Row(
         children: [
-          for (final item in _carrito.items) ...[
-            _renglon(item),
-            const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 10),
-          const Text('Entrega',
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold, color: _azul)),
-          const SizedBox(height: 10),
-          _campo(
-            controlador: _direccion,
-            texto: 'Dirección de entrega',
-            icono: Icons.location_on_outlined,
-            validador: (v) => (v ?? '').trim().length < 5
-                ? 'Escribe la dirección de entrega'
-                : null,
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: const Color(0xFF4B0082),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.ac_unit, color: Colors.white, size: 20),
           ),
-          const SizedBox(height: 10),
-          _campo(
-            controlador: _telefono,
-            texto: 'Teléfono (opcional)',
-            icono: Icons.phone_outlined,
-            teclado: TextInputType.phone,
-          ),
-          const SizedBox(height: 18),
-          const Text('Método de pago',
+          const SizedBox(width: 10),
+          const Text('Congelados Esmeralda',
               style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold, color: _azul)),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final m in _metodos.entries)
-                ChoiceChip(
-                  label: Text(m.value),
-                  selected: _metodoPago == m.key,
-                  onSelected: _enviando
-                      ? null
-                      : (_) => setState(() => _metodoPago = m.key),
-                  selectedColor: _morado,
-                  labelStyle: TextStyle(
-                      color: _metodoPago == m.key ? Colors.white : _azul,
-                      fontWeight: FontWeight.w600),
-                  showCheckmark: false,
-                ),
-            ],
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1E1E58))),
+        ],
+      ),
+      actions: const [
+        Padding(
+          padding: EdgeInsets.only(right: 16),
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: Color(0xFFE6E4F5),
+            child: Icon(Icons.person_outline,
+                color: Color(0xFF4B0082), size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _irA(BuildContext context, Widget pantalla) {
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => pantalla));
+  }
+
+  void _confirmarVaciar(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Vaciar carrito?'),
+        content: const Text('Se quitarán todos los productos.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () {
+              _carrito.vaciar();
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Vaciar',
+                style: TextStyle(color: Color(0xFF9B1C1C))),
           ),
         ],
       ),
     );
   }
 
-  Widget _campo({
-    required TextEditingController controlador,
-    required String texto,
-    required IconData icono,
-    String? Function(String?)? validador,
-    TextInputType? teclado,
-  }) {
-    return TextFormField(
-      controller: controlador,
-      validator: validador,
-      keyboardType: teclado,
-      enabled: !_enviando,
-      decoration: InputDecoration(
-        labelText: texto,
-        prefixIcon: Icon(icono, color: _gris),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
+  void _continuar(BuildContext context) {
+    // TODO: abrir ConfirmarPedidoScreen cuando esté lista.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Confirmar pedido (próximamente)')),
+    );
+  }
+
+  Widget _vacio(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 60),
+      child: Column(
+        children: [
+          const Icon(Icons.shopping_bag_outlined,
+              size: 64, color: Color(0xFF928EB9)),
+          const SizedBox(height: 12),
+          const Text('Tu carrito está vacío',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E1E58))),
+          const SizedBox(height: 4),
+          const Text('Agrega cortes desde el catálogo',
+              style: TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 44,
+            child: FilledButton(
+              onPressed: () => _irA(context, const CatalogoScreen()),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF4B0082),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Ver catálogo',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _renglon(ItemCarrito item) {
-    final p = item.producto;
+  Widget _filaResumen(String titulo, String valor, {bool destacado = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(titulo,
+              style: TextStyle(
+                  fontSize: destacado ? 16 : 13,
+                  fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
+                  color: destacado
+                      ? const Color(0xFF1E1E58)
+                      : const Color(0xFF6B6890))),
+          Text(valor,
+              style: TextStyle(
+                  fontSize: destacado ? 18 : 13,
+                  fontWeight: FontWeight.bold,
+                  color: destacado
+                      ? const Color(0xFF4B0082)
+                      : const Color(0xFF1E1E58))),
+        ],
+      ),
+    );
+  }
+
+  Widget _resumen() {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: 64,
-              height: 64,
-              color: const Color(0xFFDFE8F1),
-              child: ImagenFlexible(
-                ruta: p.imagen,
-                respaldo: Icon(p.icono, color: _gris),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(p.nombre,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: _azul)),
-                const SizedBox(height: 2),
-                Text('${p.precioTexto} c/u · quedan ${p.stock}',
-                    style: const TextStyle(fontSize: 12, color: _gris)),
-                const SizedBox(height: 4),
-                Text(formatearPrecio(item.subtotal),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: _morado)),
-              ],
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFE6E4F5),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(item.cantidad == 1 ? Icons.delete_outline : Icons.remove,
-                      size: 18, color: _azul),
-                  onPressed: _enviando
-                      ? null
-                      : () => _carrito.cambiarCantidad(p.id, item.cantidad - 1),
-                ),
-                Text('${item.cantidad}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: _azul)),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add, size: 18, color: _azul),
-                  onPressed: _enviando || item.cantidad >= p.stock
-                      ? null
-                      : () => _carrito.cambiarCantidad(p.id, item.cantidad + 1),
-                ),
-              ],
-            ),
-          ),
+          _filaResumen('Subtotal', formatearPrecio(_carrito.subtotal)),
+          _filaResumen(
+              'Envío',
+              _carrito.costoEnvio == 0
+                  ? 'Gratis'
+                  : formatearPrecio(_carrito.costoEnvio)),
+          const Divider(height: 20, color: Color(0xFFE6E4F5)),
+          _filaResumen('Total', formatearPrecio(_carrito.total),
+              destacado: true),
         ],
       ),
     );
   }
 
-  Widget _barraConfirmar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: Colors.white,
-      child: Row(
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _barraInferior(BuildContext context) {
+    return BottomNavigationBar(
+      type: BottomNavigationBarType.fixed,
+      currentIndex: 3,
+      onTap: (i) {
+        if (i == 0) {
+          _irA(context, const HomeScreen());
+        } else if (i == 1) {
+          _irA(context, const CatalogoScreen());
+        } else if (i == 2) {
+          _irA(context, const MisPedidosScreen());
+        }
+      },
+      backgroundColor: Colors.white,
+      selectedItemColor: const Color(0xFF4B0082),
+      unselectedItemColor: const Color(0xFF928EB9),
+      selectedFontSize: 11,
+      unselectedFontSize: 11,
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Inicio'),
+        BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: 'Catálogo'),
+        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_bag_outlined), label: 'Carrito'),
+        BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _carrito,
+      builder: (context, _) {
+        final items = _carrito.items;
+        final articulos = _carrito.totalArticulos == 1
+            ? '1 artículo'
+            : '${_carrito.totalArticulos} artículos';
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F6FB),
+          appBar: _barraSuperior(),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Text(
-                  _carrito.totalArticulos == 1
-                      ? '1 artículo'
-                      : '${_carrito.totalArticulos} artículos',
-                  style: const TextStyle(fontSize: 12, color: _gris)),
-              Text(formatearPrecio(_carrito.total),
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.bold, color: _azul)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Expanded(
+                    child: Text('Mi carrito',
+                        style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E1E58))),
+                  ),
+                  if (!_carrito.estaVacio)
+                    TextButton(
+                      onPressed: () => _confirmarVaciar(context),
+                      child: const Text('Vaciar',
+                          style: TextStyle(color: Color(0xFF9B1C1C))),
+                    ),
+                ],
+              ),
+              if (!_carrito.estaVacio)
+                Text(articulos,
+                    style: const TextStyle(
+                        fontSize: 13, color: Color(0xFF928EB9))),
+              const SizedBox(height: 14),
+              if (_carrito.estaVacio)
+                _vacio(context)
+              else ...[
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ItemCarritoTile(
+                      item: item,
+                      onCambiarCantidad: (n) =>
+                          _carrito.cambiarCantidad(item.producto, n),
+                      onQuitar: () => _carrito.quitar(item.producto),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                _resumen(),
+              ],
             ],
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: SizedBox(
-              height: 48,
-              child: FilledButton(
-                onPressed: _enviando ? null : _confirmar,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _morado,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!_carrito.estaVacio)
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () => _continuar(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF4B0082),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: Text(
+                          'Continuar · ${formatearPrecio(_carrito.total)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
                 ),
-                child: _enviando
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white),
-                      )
-                    : const Text('Confirmar pedido',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
+              _barraInferior(context),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

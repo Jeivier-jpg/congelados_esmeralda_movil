@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
+import 'package:congelados_esmeralda_movil/screens/carrito_screen.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/catalogo_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/detalle_producto_screen.dart';
@@ -130,6 +130,37 @@ class _HomeScreenState extends State<HomeScreen> {
   void _irACatalogo() {
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const CatalogoScreen()));
+  }
+
+  Widget _barraInferior() {
+    return BottomNavigationBar(
+      type: BottomNavigationBarType.fixed,
+      currentIndex: 0,
+      onTap: (i) {
+        if (i == 1) {
+          _irACatalogo();
+        } else if (i == 2) {
+          Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const MisPedidosScreen()));
+        } else if (i == 3) {
+          Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const CarritoScreen()));
+        }
+      },
+      backgroundColor: Colors.white,
+      selectedItemColor: const Color(0xFF4B0082),
+      unselectedItemColor: const Color(0xFF928EB9),
+      selectedFontSize: 11,
+      unselectedFontSize: 11,
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Inicio'),
+        BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: 'Catálogo'),
+        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_bag_outlined), label: 'Carrito'),
+        BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
+      ],
+    );
   }
 
   @override
