@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:congelados_esmeralda_movil/models/usuario.dart';
 import 'package:congelados_esmeralda_movil/services/api_client.dart';
 import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
@@ -41,6 +42,7 @@ class AuthService {
       usuarioActual =
           Usuario.fromJson(datos['usuario'] as Map<String, dynamic>);
       await StorageService.guardarToken(token);
+      await CarritoService.instancia.cargar(usuario: usuarioActual!.correo);
       return null;
     } catch (e) {
       return _mensaje(e);
@@ -49,15 +51,22 @@ class AuthService {
 
   static Future<bool> restaurarSesion() async {
     final token = await StorageService.leerToken();
-    if (token == null || token.isEmpty) return false;
+    if (token == null || token.isEmpty) {
+      await CarritoService.instancia.cargar();
+      return false;
+    }
     ApiClient.token = token;
     try {
       await refrescarUsuario();
+      await CarritoService.instancia.cargar(usuario: usuarioActual?.correo);
       return true;
     } on SesionExpiradaException {
       await cerrarSesion();
       return false;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error al restaurar sesión: $e');
+      ApiClient.token = null;
+      usuarioActual = null;
       return false;
     }
   }
@@ -89,10 +98,11 @@ class AuthService {
   }
 
   static Future<void> cerrarSesion() async {
+    await CarritoService.instancia.vaciarYPersistir();
     usuarioActual = null;
     ApiClient.token = null;
-    CarritoService.instancia.vaciar();
     await StorageService.borrarToken();
+    await CarritoService.instancia.cargar();
   }
 
   static String _mensaje(Object e) =>

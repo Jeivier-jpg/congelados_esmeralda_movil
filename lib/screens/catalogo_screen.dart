@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/detalle_producto_screen.dart';
 import 'package:congelados_esmeralda_movil/services/producto_service.dart';
+import 'package:congelados_esmeralda_movil/utils/busqueda_difusa.dart';
 import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
 import 'package:congelados_esmeralda_movil/widgets/estado_carga.dart';
 import 'package:congelados_esmeralda_movil/widgets/producto_card.dart';
+import 'package:congelados_esmeralda_movil/widgets/sugerencia_busqueda_banner.dart';
 
 class CatalogoScreen extends StatefulWidget {
   const CatalogoScreen({super.key});
@@ -15,6 +17,7 @@ class CatalogoScreen extends StatefulWidget {
 
 class _CatalogoScreenState extends State<CatalogoScreen> {
   late Future<List<Producto>> _futuroProductos;
+  final TextEditingController _busquedaController = TextEditingController();
 
   @override
   void initState() {
@@ -22,12 +25,19 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     _futuroProductos = ProductoService.obtenerProductos();
   }
 
+  @override
+  void dispose() {
+    _busquedaController.dispose();
+    super.dispose();
+  }
+
   Future<void> _recargar() async {
     final futuro = ProductoService.obtenerProductos(recargar: true);
     setState(() => _futuroProductos = futuro);
     try {
       await futuro;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error al recargar catálogo: $e');
     }
   }
 
@@ -62,10 +72,43 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
       case 'stock':
         copia.sort((a, b) => b.stock.compareTo(a.stock));
       default:
-        copia.sort((a, b) =>
-            a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+        copia.sort(
+          (a, b) => BusquedaDifusa.normalizarTexto(a.nombre)
+              .compareTo(BusquedaDifusa.normalizarTexto(b.nombre)),
+        );
     }
     return copia;
+  }
+
+  void _aplicarSugerencia(String sugerencia, List<Producto> productos) {
+    _busquedaController.value = TextEditingValue(
+      text: sugerencia,
+      selection: TextSelection.collapsed(offset: sugerencia.length),
+    );
+    final coincideEnFiltroActual = productos.any((p) {
+      final okCategoria = categoriaSeleccionada == 'Todos' ||
+          p.categoria == categoriaSeleccionada;
+      final okStock = !_soloDisponibles || !p.agotado;
+      return okCategoria &&
+          okStock &&
+          BusquedaDifusa.coincideProducto(p, sugerencia);
+    });
+
+    final coincideConStock = productos.any(
+      (p) =>
+          (!_soloDisponibles || !p.agotado) &&
+          BusquedaDifusa.coincideProducto(p, sugerencia),
+    );
+
+    setState(() {
+      busqueda = sugerencia;
+      if (!coincideEnFiltroActual) {
+        categoriaSeleccionada = 'Todos';
+        if (!coincideConStock) {
+          _soloDisponibles = false;
+        }
+      }
+    });
   }
 
   Future<void> _abrirFiltros() async {
@@ -276,16 +319,30 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           final productos = snapshot.data ?? const <Producto>[];
           final categorias = ProductoService.categoriasDe(productos);
 
-          final q = busqueda.trim().toLowerCase();
-          final lista = _ordenar(productos.where((p) {
+          final filtradosContexto = productos.where((p) {
             final okCategoria = categoriaSeleccionada == 'Todos' ||
                 p.categoria == categoriaSeleccionada;
-            final okTexto = q.isEmpty ||
-                p.nombre.toLowerCase().contains(q) ||
-                p.marca.toLowerCase().contains(q);
             final okStock = !_soloDisponibles || !p.agotado;
-            return okCategoria && okTexto && okStock;
-          }).toList());
+            return okCategoria && okStock;
+          }).toList();
+
+          final lista = _ordenar(
+            filtradosContexto
+                .where((p) => BusquedaDifusa.coincideProducto(p, busqueda))
+                .toList(),
+          );
+
+          final String? sugerencia =
+              snapshot.connectionState == ConnectionState.done &&
+                      !snapshot.hasError &&
+                      busqueda.trim().isNotEmpty &&
+                      lista.isEmpty
+                  ? (BusquedaDifusa.sugerirTermino(
+                          busqueda,
+                          filtradosContexto,
+                        ) ??
+                        BusquedaDifusa.sugerirTermino(busqueda, productos))
+                  : null;
 
           return RefreshIndicator(
             onRefresh: _recargar,
@@ -303,6 +360,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                   children: [
                     Expanded(
                       child: TextField(
+                        controller: _busquedaController,
+                        textInputAction: TextInputAction.search,
                         onChanged: (v) => setState(() => busqueda = v),
                         style:
                             const TextStyle(fontSize: 14, color: Color(0xFF1E1E58)),
@@ -312,6 +371,19 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                               fontSize: 13, color: Color(0xFF928EB9)),
                           prefixIcon:
                               const Icon(Icons.search, color: Color(0xFF1E1E58)),
+                          suffixIcon: busqueda.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.close,
+                                    color: Color(0xFF6B6890),
+                                  ),
+                                  tooltip: 'Limpiar búsqueda',
+                                  onPressed: () {
+                                    _busquedaController.clear();
+                                    setState(() => busqueda = '');
+                                  },
+                                )
+                              : null,
                           filled: true,
                           fillColor: Colors.white,
                           contentPadding: EdgeInsets.zero,
@@ -329,6 +401,13 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                 const SizedBox(height: 12),
                 _chipsCategorias(categorias),
                 const SizedBox(height: 14),
+                if (sugerencia != null) ...[
+                  SugerenciaBusquedaBanner(
+                    termino: sugerencia,
+                    onTap: () => _aplicarSugerencia(sugerencia, productos),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _contenidoProductos(snapshot, lista),
               ],
             ),

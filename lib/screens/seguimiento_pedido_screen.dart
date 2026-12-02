@@ -27,22 +27,30 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
   late Pedido _pedido = widget.pedido;
   bool _cancelando = false;
 
-  Future<void> _recargar() async {
+  Future<void> _recargar({bool silencioso = false}) async {
     try {
       final nuevo = await PedidoService.obtenerPedido(_pedido.id);
       if (mounted) setState(() => _pedido = nuevo);
     } catch (e) {
-      _avisar(e);
+      if (!silencioso) {
+        _avisar(e);
+      } else {
+        debugPrint('Error al sincronizar pedido #${_pedido.id}: $e');
+      }
     }
   }
 
   void _avisar(Object e) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
   }
 
   Future<void> _cancelar() async {
+    if (_cancelando) return;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -69,17 +77,24 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
       final nuevo = await PedidoService.cancelarPedido(_pedido.id,
           motivo: 'Cancelado por el cliente');
       if (!mounted) return;
-      setState(() => _pedido = nuevo);
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Pedido #${_pedido.folio} cancelado')));
+      setState(() {
+        _pedido = nuevo;
+        _cancelando = false;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Pedido #${_pedido.folio} cancelado')),
+        );
     } catch (e) {
       _avisar(e);
-    } finally {
+      await _recargar(silencioso: true);
       if (mounted) setState(() => _cancelando = false);
     }
   }
 
   Future<void> _eliminar() async {
+    if (_cancelando) return;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -118,6 +133,7 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
   Widget build(BuildContext context) {
     final p = _pedido;
     final puedeEliminar = p.estado == EstadoPedido.cancelado ||
+        p.estado == EstadoPedido.rechazado ||
         p.estado == EstadoPedido.entregado;
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FB),
@@ -158,7 +174,8 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  if (p.estado == EstadoPedido.cancelado)
+                  if (p.estado == EstadoPedido.cancelado ||
+                      p.estado == EstadoPedido.rechazado)
                     _cancelado(p)
                   else
                     LineaEstados(pedido: p),
@@ -237,8 +254,9 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: _rojo))
                         : const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancelar pedido',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    label: Text(
+                        _cancelando ? 'Cancelando...' : 'Cancelar pedido',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _rojo,
                       side: const BorderSide(color: _rojo),
@@ -264,8 +282,12 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: _rojo))
                             : const Icon(Icons.delete_outline),
-                        label: const Text('Eliminar del historial',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        label: Text(
+                            _cancelando
+                                ? 'Eliminando...'
+                                : 'Eliminar del historial',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _rojo,
                           side: const BorderSide(color: _rojo),
@@ -292,6 +314,7 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
   }
 
   Widget _cancelado(Pedido p) {
+    final esRechazado = p.estado == EstadoPedido.rechazado;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -302,8 +325,11 @@ class _SeguimientoPedidoScreenState extends State<SeguimientoPedidoScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Este pedido fue cancelado',
-              style: TextStyle(fontWeight: FontWeight.bold, color: _rojo)),
+          Text(
+              esRechazado
+                  ? 'Este pedido fue rechazado'
+                  : 'Este pedido fue cancelado',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: _rojo)),
           if (p.canceladoEn != null) ...[
             const SizedBox(height: 2),
             Text(LineaEstados.formatoHora(p.canceladoEn!),

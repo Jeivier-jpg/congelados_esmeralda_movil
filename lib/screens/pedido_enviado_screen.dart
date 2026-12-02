@@ -17,8 +17,9 @@ class PedidoEnviadoScreen extends StatelessWidget {
 
   void _verSeguimiento(BuildContext context) {
     final navegador = Navigator.of(context);
-    navegador.pushReplacement(
-        MaterialPageRoute(builder: (_) => const MisPedidosScreen()));
+    navegador.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MisPedidosScreen()),
+        (_) => false);
     navegador.push(MaterialPageRoute(
         builder: (_) => SeguimientoPedidoScreen(pedido: pedido)));
   }
@@ -108,8 +109,9 @@ class PedidoEnviadoScreen extends StatelessWidget {
                 width: double.infinity,
                 height: 50,
                 child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const CatalogoScreen())),
+                  onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const CatalogoScreen()),
+                      (_) => false),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _morado,
                     side: const BorderSide(color: Color(0xFFCBC3EE)),

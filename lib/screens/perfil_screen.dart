@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:congelados_esmeralda_movil/models/estado_pedido.dart';
 import 'package:congelados_esmeralda_movil/models/pedido.dart';
 import 'package:congelados_esmeralda_movil/models/usuario.dart';
 import 'package:congelados_esmeralda_movil/screens/login_screen.dart';
@@ -67,7 +68,9 @@ class _PerfilScreenState extends State<PerfilScreen> {
     });
     try {
       await futuro;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error al recargar pedidos en perfil: $e');
+    }
   }
 
   void _avisar(String texto, {bool error = false}) {
@@ -260,7 +263,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
         String valor(int n) => cargando ? '…' : (snapshot.hasError ? '—' : '$n');
         final activos = lista.where((p) => p.estado.esActivo).length;
         final entregados =
-            lista.where((p) => p.entregadoEn != null).length;
+            lista.where((p) => p.estado == EstadoPedido.entregado).length;
 
         Widget dato(String numero, String texto) => Expanded(
               child: Column(
@@ -392,11 +395,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
           onTap: onTap,
         );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           opcion(Icons.receipt_long, 'Mis pedidos', () {
@@ -438,6 +440,16 @@ class _CambiarContrasenaState extends State<_CambiarContrasena> {
   }
 
   Future<void> _enviar() async {
+    if (_enviando) return;
+    if (_actual.text.isEmpty) {
+      setState(() => _error = 'Ingresa tu contraseña actual');
+      return;
+    }
+    if (_nueva.text.length < 6) {
+      setState(() =>
+          _error = 'La contraseña nueva debe tener al menos 6 caracteres');
+      return;
+    }
     if (_nueva.text != _confirmar.text) {
       setState(() => _error = 'Las contraseñas nuevas no coinciden');
       return;

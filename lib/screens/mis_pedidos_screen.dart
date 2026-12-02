@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:congelados_esmeralda_movil/models/pedido.dart';
+import 'package:congelados_esmeralda_movil/repositories/pedido_local_repository.dart';
 import 'package:congelados_esmeralda_movil/screens/seguimiento_pedido_screen.dart';
 import 'package:congelados_esmeralda_movil/services/pedido_service.dart';
 import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
@@ -14,20 +15,86 @@ class MisPedidosScreen extends StatefulWidget {
 
 class _MisPedidosScreenState extends State<MisPedidosScreen> {
   bool verActivos = true;
-  late Future<List<Pedido>> _futuro = PedidoService.obtenerMisPedidos();
+  List<Pedido> _pedidos = const [];
+  bool _cargando = true;
+  String? _error;
+  int _versionCarga = 0;
 
-  Future<void> _recargar() async {
-    final futuro = PedidoService.obtenerMisPedidos();
-    setState(() => _futuro = futuro);
-    try {
-      await futuro;
-    } catch (_) {}
+  @override
+  void initState() {
+    super.initState();
+    PedidoService.cambios.addListener(_onCambioPedidos);
+    _cargarPedidos();
   }
+
+  @override
+  void dispose() {
+    PedidoService.cambios.removeListener(_onCambioPedidos);
+    super.dispose();
+  }
+
+  void _onCambioPedidos() {
+    if (!mounted) return;
+    _versionCarga++;
+    final actualizado = PedidoService.ultimoPedidoActualizado;
+    final eliminadoId = PedidoService.ultimoPedidoEliminadoId;
+
+    if (actualizado != null) {
+      final copia = [..._pedidos];
+      final indice = copia.indexWhere((p) => p.id == actualizado.id);
+      if (indice >= 0) {
+        copia[indice] = actualizado;
+      } else {
+        copia.insert(0, actualizado);
+      }
+      setState(() {
+        _pedidos = PedidoLocalRepository.ordenarDescendente(copia);
+        _cargando = false;
+        _error = null;
+      });
+    } else if (eliminadoId != null) {
+      setState(() {
+        _pedidos = _pedidos.where((p) => p.id != eliminadoId).toList();
+      });
+    }
+
+    _cargarPedidos(silencioso: true);
+  }
+
+  Future<void> _cargarPedidos({bool silencioso = false}) async {
+    final cargaId = ++_versionCarga;
+    if (!silencioso && mounted) {
+      setState(() {
+        _cargando = _pedidos.isEmpty;
+        _error = null;
+      });
+    }
+    try {
+      final lista = await PedidoService.obtenerMisPedidos();
+      if (!mounted || cargaId != _versionCarga) return;
+      setState(() {
+        _pedidos = PedidoLocalRepository.ordenarDescendente(lista);
+        _cargando = false;
+        _error = null;
+      });
+    } catch (e) {
+      debugPrint('Error al recargar pedidos: $e');
+      if (!mounted || cargaId != _versionCarga) return;
+      setState(() {
+        _cargando = false;
+        if (_pedidos.isEmpty) {
+          _error = e.toString().replaceFirst('Exception: ', '');
+        }
+      });
+    }
+  }
+
+  Future<void> _recargar() => _cargarPedidos(silencioso: true);
 
   Future<void> _verSeguimiento(Pedido pedido) async {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => SeguimientoPedidoScreen(pedido: pedido)));
-    if (mounted) await _recargar();
+    if (mounted) await _cargarPedidos(silencioso: true);
   }
 
   PreferredSizeWidget _barraSuperior() {
@@ -133,76 +200,71 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final todos = _pedidos;
+    final activos = todos.where((p) => p.estado.esActivo).toList();
+    final historial = todos.where((p) => !p.estado.esActivo).toList();
+    final lista = verActivos ? activos : historial;
+
+    Widget contenido;
+    if (_cargando) {
+      contenido = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 60),
+        child: Center(
+          child: CircularProgressIndicator(color: Color(0xFF4B0082)),
+        ),
+      );
+    } else if (_error != null) {
+      contenido = _mensaje(
+          Icons.cloud_off,
+          'No pudimos cargar tus pedidos',
+          '$_error\nDesliza hacia abajo para intentar de nuevo');
+    } else if (lista.isEmpty) {
+      contenido = verActivos
+          ? _mensaje(Icons.receipt_long, 'No tienes pedidos activos',
+              'Cuando hagas un pedido lo verás aquí')
+          : _mensaje(Icons.history, 'Sin pedidos anteriores',
+              'Aquí aparecerán tus pedidos entregados o cancelados');
+    } else {
+      contenido = Column(
+        children: [
+          for (final p in lista)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PedidoCard(
+                key: ValueKey(p.id),
+                pedido: p,
+                onTap: () => _verSeguimiento(p),
+                onVerSeguimiento: () => _verSeguimiento(p),
+              ),
+            ),
+        ],
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FB),
       appBar: _barraSuperior(),
-      body: FutureBuilder<List<Pedido>>(
-        future: _futuro,
-        builder: (context, snapshot) {
-          final todos = snapshot.data ?? <Pedido>[];
-          final activos = todos.where((p) => p.estado.esActivo).toList();
-          final historial = todos.where((p) => !p.estado.esActivo).toList();
-          final lista = verActivos ? activos : historial;
-
-          Widget contenido;
-          if (snapshot.connectionState != ConnectionState.done) {
-            contenido = const Padding(
-              padding: EdgeInsets.symmetric(vertical: 60),
-              child: Center(
-                child: CircularProgressIndicator(color: Color(0xFF4B0082)),
-              ),
-            );
-          } else if (snapshot.hasError) {
-            contenido = _mensaje(
-                Icons.cloud_off,
-                'No pudimos cargar tus pedidos',
-                '${snapshot.error.toString().replaceFirst('Exception: ', '')}\n'
-                    'Desliza hacia abajo para intentar de nuevo');
-          } else if (lista.isEmpty) {
-            contenido = verActivos
-                ? _mensaje(Icons.receipt_long, 'No tienes pedidos activos',
-                    'Cuando hagas un pedido lo verás aquí')
-                : _mensaje(Icons.history, 'Sin pedidos anteriores',
-                    'Aquí aparecerán tus pedidos entregados o cancelados');
-          } else {
-            contenido = Column(
-              children: [
-                for (final p in lista)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: PedidoCard(
-                      pedido: p,
-                      onTap: () => _verSeguimiento(p),
-                      onVerSeguimiento: () => _verSeguimiento(p),
-                    ),
-                  ),
-              ],
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: _recargar,
-            color: const Color(0xFF4B0082),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                const Text('Mis pedidos',
-                    style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E1E58))),
-                const SizedBox(height: 4),
-                const Text('Revisa el estado de tus compras',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
-                const SizedBox(height: 14),
-                _pestanas(activos.length, historial.length),
-                const SizedBox(height: 16),
-                contenido,
-              ],
-            ),
-          );
-        },
+      body: RefreshIndicator(
+        onRefresh: _recargar,
+        color: const Color(0xFF4B0082),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            const Text('Mis pedidos',
+                style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E1E58))),
+            const SizedBox(height: 4),
+            const Text('Revisa el estado de tus compras',
+                style: TextStyle(fontSize: 13, color: Color(0xFF928EB9))),
+            const SizedBox(height: 14),
+            _pestanas(activos.length, historial.length),
+            const SizedBox(height: 16),
+            contenido,
+          ],
+        ),
       ),
       bottomNavigationBar: const BarraNavegacion(indiceActual: 2),
     );

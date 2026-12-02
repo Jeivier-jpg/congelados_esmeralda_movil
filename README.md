@@ -13,10 +13,10 @@ App Flutter  ──HTTP/JSON──▶  API Node.js (Express)  ──SQL──▶
 ## Funciones
 
 - Registro e inicio de sesión (contraseñas con `scrypt`, sesión con token firmado).
-- Catálogo con búsqueda por categoría, detalle de producto y fotos.
-- Carrito con límite por stock y por pedido.
-- Creación de pedidos, historial, seguimiento por estados y cancelación.
-- Eliminación de pedidos cancelados o entregados del historial.
+- Catálogo con búsqueda tolerante a tildes/errores y sugerencia "¿Quisiste buscar...?", filtros por categoría, detalle de producto y fotos.
+- Carrito con límite por stock/pedido y persistencia local automática entre reinicios.
+- Creación de pedidos con respaldo local de historial, seguimiento por estados y cancelación.
+- Eliminación de pedidos cancelados, rechazados o entregados del historial.
 - Perfil: editar nombre, teléfono, dirección y cambiar contraseña.
 
 ## Requisitos
@@ -46,19 +46,19 @@ así que úsalo solo la primera vez:
 mysql -u root -p < api/base_de_datos.sql
 ```
 
-Después carga las fotos de los productos:
+Después carga las fotos, precios y existencias iniciales de los productos:
 
 ```bash
 mysql -u root -p < api/actualizar_productos.sql
 ```
 
-> Ese script deja `precio = 0` y `stock = 0` en todos los productos, y con stock 0
-> no se pueden agregar al carrito. Antes de probar pedidos, asigna precios y
-> existencias, por ejemplo:
+> Si ya tenías una base de datos creada con una versión anterior de
+> `api/base_de_datos.sql`, ejecuta la migración incremental para agregar las
+> columnas de respaldo histórico en pedidos (`direccion_entrega`,
+> `telefono_entrega` y `nombre_producto`) y ampliar `clientes.contacto`:
 >
-> ```sql
-> USE congelados_esmeralda;
-> UPDATE productos SET precio = 134.00, stock = 20 WHERE nombre = 'Arrachera Susazón';
+> ```bash
+> mysql -u root -p < api/migracion_pedidos_snapshot.sql
 > ```
 
 ### 3. Configurar y levantar la API
@@ -122,12 +122,13 @@ api/                  Servidor Node.js, scripts SQL y fotos (uploads/productos)
 lib/
   main.dart           Punto de entrada
   theme/              Tema único de la app (colores y estilos)
-  models/             Modelos con fromJson (Producto, Pedido, Usuario...)
-  services/           Acceso a la API, sesión, carrito (sin lógica de UI)
+  models/             Modelos con fromJson / toJson (Producto, Pedido, Usuario...)
+  repositories/       Repositorios locales de carrito e historial de pedidos
+  services/           Acceso a la API, sesión, persistencia local versionada, carrito
   screens/            Pantallas
   widgets/            Componentes reutilizables
-  utils/              Validadores de formularios
-test/                 Pruebas de la lógica del carrito y del formato de precios
+  utils/              Validadores de formularios y búsqueda difusa (Levenshtein)
+test/                 Pruebas de carrito, persistencia, historial, búsqueda y precios
 ```
 
 ## Endpoints principales de la API

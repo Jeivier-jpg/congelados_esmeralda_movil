@@ -49,6 +49,24 @@ class Producto {
 
   bool get agotado => stock <= 0;
   bool get pocoStock => !agotado && stock <= stockMinimo;
+  bool get tienePrecioValido => precio > 0;
+  bool get disponibleParaCompra => !agotado && tienePrecioValido;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'nombre': nombre,
+      'categoria': categoria,
+      'precio': precio,
+      'stock': stock,
+      'stock_minimo': stockMinimo,
+      'imagen': imagen,
+      'marca': marca,
+      'detalle': detalle,
+      'precio_anterior': precioAnterior,
+      'etiqueta': etiqueta,
+    };
+  }
 
   String get precioTexto =>
       precio > 0 ? formatearPrecio(precio) : 'Sin precio';

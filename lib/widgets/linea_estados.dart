@@ -65,6 +65,7 @@ class LineaEstados extends StatelessWidget {
             hora: pasos[i].$4,
             hecho: i <= nivel,
             actual: i == nivel,
+            conectorHecho: i < nivel,
             ultimo: i == pasos.length - 1,
           ),
       ],
@@ -78,6 +79,7 @@ class LineaEstados extends StatelessWidget {
     required String? hora,
     required bool hecho,
     required bool actual,
+    required bool conectorHecho,
     required bool ultimo,
   }) {
     return IntrinsicHeight(
@@ -103,7 +105,7 @@ class LineaEstados extends StatelessWidget {
                   child: Container(
                     width: 3,
                     margin: const EdgeInsets.symmetric(vertical: 4),
-                    color: hecho ? _morado : _claro,
+                    color: conectorHecho ? _morado : _claro,
                   ),
                 ),
             ],

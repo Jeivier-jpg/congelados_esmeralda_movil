@@ -365,12 +365,42 @@ app.get('/api/productos/:id', manejar('No se pudo leer el producto', async (req,
 
 const METODOS_PAGO = ['efectivo', 'transferencia', 'tarjeta'];
 
+let soporteSnapshotCache = null;
+
+async function obtenerSoporteSnapshot(db = pool) {
+  if (soporteSnapshotCache) return soporteSnapshotCache;
+  try {
+    const [cols] = await db.query(
+      `SELECT TABLE_NAME, COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND ((TABLE_NAME = 'pedidos' AND COLUMN_NAME IN ('direccion_entrega', 'telefono_entrega'))
+            OR (TABLE_NAME = 'pedido_productos' AND COLUMN_NAME = 'nombre_producto'))`,
+    );
+    const set = new Set(cols.map((c) => `${c.TABLE_NAME}.${c.COLUMN_NAME}`));
+    soporteSnapshotCache = {
+      pedidosSnapshot:
+        set.has('pedidos.direccion_entrega') && set.has('pedidos.telefono_entrega'),
+      nombreProductoSnapshot: set.has('pedido_productos.nombre_producto'),
+    };
+    return soporteSnapshotCache;
+  } catch (err) {
+    console.warn('No se pudo inspeccionar el esquema de snapshot en pedidos:', err.message);
+    return { pedidosSnapshot: false, nombreProductoSnapshot: false };
+  }
+}
+
 async function obtenerPedidos(db, where, params) {
+  const { pedidosSnapshot, nombreProductoSnapshot } = await obtenerSoporteSnapshot(db);
+  const camposContacto = pedidosSnapshot
+    ? 'COALESCE(p.direccion_entrega, c.direccion) AS direccion, COALESCE(p.telefono_entrega, c.telefono) AS telefono'
+    : 'c.direccion, c.telefono';
+
   const [pedidos] = await db.query(
     `SELECT p.id, p.cliente_id, p.total, p.metodo_pago, p.pagado, p.estado,
             p.hora_entrega, p.creado_at, p.entregado_at, p.cancelado_at,
             p.motivo_cancelacion, c.nombre AS cliente, c.contacto AS correo,
-            c.direccion, c.telefono, r.nombre AS repartidor, r.unidad
+            ${camposContacto}, r.nombre AS repartidor, r.unidad
        FROM pedidos p
        JOIN clientes c ON c.id = p.cliente_id
        LEFT JOIN repartidores r ON r.id = p.repartidor_id
@@ -380,11 +410,14 @@ async function obtenerPedidos(db, where, params) {
   );
   if (pedidos.length === 0) return [];
 
+  const campoNombre = nombreProductoSnapshot
+    ? 'COALESCE(pp.nombre_producto, pr.nombre) AS nombre'
+    : 'pr.nombre';
   const [renglones] = await db.query(
     `SELECT pp.pedido_id, pp.producto_id, pp.cantidad, pp.precio_unitario,
-            pr.nombre, pr.imagen
+            ${campoNombre}, pr.imagen
        FROM pedido_productos pp
-       JOIN productos pr ON pr.id = pp.producto_id
+       LEFT JOIN productos pr ON pr.id = pp.producto_id
       WHERE pp.pedido_id IN (?)
       ORDER BY pp.id`,
     [pedidos.map((p) => p.id)],
@@ -453,6 +486,10 @@ app.post('/api/pedidos', requiereSesion, manejar('No se pudo guardar el pedido',
       const p = porId.get(id);
       if (!p) {
         faltantes.push({ producto_id: id, nombre: null, pedido: cantidad, disponible: 0 });
+      } else if (Number(p.precio) <= 0) {
+        throw new ErrorPeticion(409, {
+          error: `El producto ${p.nombre} no tiene precio disponible`,
+        });
       } else if (p.stock < cantidad) {
         faltantes.push({ producto_id: id, nombre: p.nombre, pedido: cantidad, disponible: p.stock });
       }
@@ -475,16 +512,32 @@ app.post('/api/pedidos', requiereSesion, manejar('No se pudo guardar el pedido',
     for (const [id, cantidad] of cantidades) suma += Number(porId.get(id).precio) * cantidad;
     suma = Math.round(suma * 100) / 100;
 
-    const [rPedido] = await conn.query(
-      'INSERT INTO pedidos (cliente_id, total, metodo_pago) VALUES (?, ?, ?)',
-      [clienteId, suma, metodoPago],
-    );
+    const { pedidosSnapshot, nombreProductoSnapshot } = await obtenerSoporteSnapshot(conn);
+    const [rPedido] = pedidosSnapshot
+      ? await conn.query(
+          'INSERT INTO pedidos (cliente_id, total, metodo_pago, direccion_entrega, telefono_entrega) VALUES (?, ?, ?, ?, ?)',
+          [clienteId, suma, metodoPago, direccion, telefono],
+        )
+      : await conn.query(
+          'INSERT INTO pedidos (cliente_id, total, metodo_pago) VALUES (?, ?, ?)',
+          [clienteId, suma, metodoPago],
+        );
+
     for (const [id, cantidad] of cantidades) {
-      await conn.query(
-        `INSERT INTO pedido_productos (pedido_id, producto_id, cantidad, precio_unitario)
-         VALUES (?, ?, ?, ?)`,
-        [rPedido.insertId, id, cantidad, porId.get(id).precio],
-      );
+      const producto = porId.get(id);
+      if (nombreProductoSnapshot) {
+        await conn.query(
+          `INSERT INTO pedido_productos (pedido_id, producto_id, nombre_producto, cantidad, precio_unitario)
+           VALUES (?, ?, ?, ?, ?)`,
+          [rPedido.insertId, id, producto.nombre, cantidad, producto.precio],
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO pedido_productos (pedido_id, producto_id, cantidad, precio_unitario)
+           VALUES (?, ?, ?, ?)`,
+          [rPedido.insertId, id, cantidad, producto.precio],
+        );
+      }
       await conn.query('UPDATE productos SET stock = stock - ? WHERE id = ?', [cantidad, id]);
     }
     return { pedidoId: rPedido.insertId, total: suma };
@@ -531,14 +584,27 @@ app.patch('/api/pedidos/:id/cancelar', requiereSesion, manejar('No se pudo cance
 }));
 
 app.delete('/api/pedidos/:id', requiereSesion, manejar('No se pudo eliminar el pedido', async (req, res) => {
-  const pedido = await pedidoVisible(req.usuario, req.params.id);
-  if (!['cancelado', 'entregado'].includes(pedido.estado)) {
-    throw new ErrorPeticion(409, {
-      error: 'Solo puedes eliminar pedidos cancelados o entregados',
-    });
-  }
-  // pedido_productos se borra solo por ON DELETE CASCADE.
-  await pool.query('DELETE FROM pedidos WHERE id = ?', [req.params.id]);
+  await enTransaccion(async (conn) => {
+    const [filas] = await conn.query(
+      `SELECT p.id, p.estado, c.contacto AS correo
+         FROM pedidos p
+         JOIN clientes c ON c.id = p.cliente_id
+        WHERE p.id = ?
+        FOR UPDATE`,
+      [req.params.id],
+    );
+    const pedido = filas[0];
+    if (!pedido || (!esPersonal(req.usuario) && pedido.correo !== req.usuario.correo)) {
+      throw new ErrorPeticion(404, { error: 'Pedido no encontrado' });
+    }
+    if (!['cancelado', 'entregado'].includes(pedido.estado)) {
+      throw new ErrorPeticion(409, {
+        error: 'Solo puedes eliminar pedidos cancelados o entregados',
+      });
+    }
+    // pedido_productos se borra solo por ON DELETE CASCADE.
+    await conn.query('DELETE FROM pedidos WHERE id = ?', [req.params.id]);
+  });
   console.log(`Pedido CE-${req.params.id} eliminado por ${req.usuario.correo}`);
   res.json({ ok: true });
 }));
@@ -551,20 +617,29 @@ app.patch('/api/pedidos/:id/estado', requiereSesion, manejar('No se pudo cambiar
   if (!['en_camino', 'entregado'].includes(estado)) {
     throw new ErrorPeticion(400, { error: 'Estado inválido (usa en_camino o entregado; para cancelar usa /cancelar)' });
   }
-  const pedido = await pedidoVisible(req.usuario, req.params.id);
-  const siguiente = { pendiente: ['en_camino', 'entregado'], en_camino: ['entregado'] };
-  if (!(siguiente[pedido.estado] || []).includes(estado)) {
-    throw new ErrorPeticion(409, { error: `Un pedido ${pedido.estado} no puede pasar a ${estado}` });
-  }
   const repartidorId = req.body?.repartidor_id ?? null;
-  await pool.query(
-    `UPDATE pedidos
-        SET estado = ?,
-            repartidor_id = COALESCE(?, repartidor_id),
-            entregado_at = IF(? = 'entregado', NOW(), entregado_at)
-      WHERE id = ?`,
-    [estado, repartidorId, estado, req.params.id],
-  );
+  await enTransaccion(async (conn) => {
+    const [filas] = await conn.query(
+      'SELECT id, estado FROM pedidos WHERE id = ? FOR UPDATE',
+      [req.params.id],
+    );
+    const pedido = filas[0];
+    if (!pedido) {
+      throw new ErrorPeticion(404, { error: 'Pedido no encontrado' });
+    }
+    const siguiente = { pendiente: ['en_camino', 'entregado'], en_camino: ['entregado'] };
+    if (!(siguiente[pedido.estado] || []).includes(estado)) {
+      throw new ErrorPeticion(409, { error: `Un pedido ${pedido.estado} no puede pasar a ${estado}` });
+    }
+    await conn.query(
+      `UPDATE pedidos
+          SET estado = ?,
+              repartidor_id = COALESCE(?, repartidor_id),
+              entregado_at = IF(? = 'entregado', NOW(), entregado_at)
+        WHERE id = ?`,
+      [estado, repartidorId, estado, req.params.id],
+    );
+  });
   res.json(await pedidoVisible(req.usuario, req.params.id));
 }));
 

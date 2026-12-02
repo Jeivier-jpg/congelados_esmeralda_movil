@@ -138,6 +138,27 @@ class PedidoCard extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               ),
+            ] else if (!p.estado.esActivo && onTap != null) ...[
+              const SizedBox(height: 8),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    'Ver detalle',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4B0082),
+                    ),
+                  ),
+                  SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: Color(0xFF4B0082),
+                  ),
+                ],
+              ),
             ],
           ],
         ),

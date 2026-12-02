@@ -25,6 +25,16 @@ class ProductoPedido {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'producto_id': productoId,
+      'nombre': nombre,
+      'cantidad': cantidad,
+      'precio_unitario': precioUnitario,
+      'imagen': imagen,
+    };
+  }
+
   double get subtotal => cantidad * precioUnitario;
 }
 
@@ -38,6 +48,7 @@ class Pedido {
   final String telefono;
   final String metodoPago;
   final bool pagado;
+  final double? totalRegistrado;
   final DateTime? horaEntrega;
   final DateTime? entregadoEn;
   final DateTime? canceladoEn;
@@ -55,6 +66,7 @@ class Pedido {
     this.telefono = '',
     this.metodoPago = 'efectivo',
     this.pagado = false,
+    this.totalRegistrado,
     this.horaEntrega,
     this.entregadoEn,
     this.canceladoEn,
@@ -66,7 +78,8 @@ class Pedido {
   factory Pedido.fromJson(Map<String, dynamic> json) {
     final id = _aEntero(json['id']);
     final productos = (json['productos'] as List? ?? const [])
-        .map((e) => ProductoPedido.fromJson(e as Map<String, dynamic>))
+        .whereType<Map>()
+        .map((e) => ProductoPedido.fromJson(Map<String, dynamic>.from(e)))
         .toList();
     return Pedido(
       id: id,
@@ -78,6 +91,7 @@ class Pedido {
       telefono: (json['telefono'] ?? '').toString(),
       metodoPago: (json['metodo_pago'] ?? 'efectivo').toString(),
       pagado: json['pagado'] == true || json['pagado'] == 1,
+      totalRegistrado: json['total'] == null ? null : _aDouble(json['total']),
       horaEntrega: _aFecha(json['hora_entrega']),
       entregadoEn: _aFecha(json['entregado_at']),
       canceladoEn: _aFecha(json['cancelado_at']),
@@ -87,10 +101,37 @@ class Pedido {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'folio': folio,
+      'creado_at': fecha.toUtc().toIso8601String(),
+      'estado': estado.valorApi,
+      'direccion': direccionEntrega,
+      'telefono': telefono,
+      'metodo_pago': metodoPago,
+      'pagado': pagado,
+      'total': total,
+      'hora_entrega': horaEntrega?.toUtc().toIso8601String(),
+      'entregado_at': entregadoEn?.toUtc().toIso8601String(),
+      'cancelado_at': canceladoEn?.toUtc().toIso8601String(),
+      'motivo_cancelacion': motivoCancelacion,
+      'repartidor': repartidor,
+      'unidad': unidad,
+      'productos': productos.map((p) => p.toJson()).toList(),
+    };
+  }
+
   int get totalArticulos =>
       productos.fold(0, (suma, p) => suma + p.cantidad);
 
-  double get total => productos.fold(0.0, (suma, p) => suma + p.subtotal);
+  double get total {
+    if (totalRegistrado != null &&
+        (productos.isEmpty || totalRegistrado! > 0)) {
+      return totalRegistrado!;
+    }
+    return productos.fold(0.0, (suma, p) => suma + p.subtotal);
+  }
 
   String get metodoPagoTexto => switch (metodoPago) {
         'transferencia' => 'Transferencia',

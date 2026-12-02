@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:congelados_esmeralda_movil/models/item_carrito.dart';
+import 'package:congelados_esmeralda_movil/models/producto.dart';
 import 'package:congelados_esmeralda_movil/screens/catalogo_screen.dart';
 import 'package:congelados_esmeralda_movil/screens/confirmar_pedido_screen.dart';
-import 'package:congelados_esmeralda_movil/screens/home_screen.dart';
-import 'package:congelados_esmeralda_movil/screens/mis_pedidos_screen.dart';
 import 'package:congelados_esmeralda_movil/services/carrito_service.dart';
-import 'package:congelados_esmeralda_movil/models/producto.dart';
+import 'package:congelados_esmeralda_movil/widgets/barra_navegacion.dart';
 import 'package:congelados_esmeralda_movil/widgets/item_carrito_tile.dart';
 
 class CarritoScreen extends StatelessWidget {
@@ -78,6 +78,56 @@ class CarritoScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _quitarConDeshacer(BuildContext context, ItemCarrito item) {
+    _carrito.quitar(item.producto);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${item.producto.nombre} eliminado del carrito'),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            textColor: const Color(0xFFE6E4F5),
+            onPressed: () {
+              _carrito.agregar(item.producto, item.cantidad);
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _confirmarEliminarProducto(
+    BuildContext context,
+    ItemCarrito item,
+  ) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Quitar producto?'),
+        content: Text(
+          '¿Deseas eliminar "${item.producto.nombre}" de tu carrito?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Eliminar',
+              style: TextStyle(color: Color(0xFF9B1C1C)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmar == true) {
+      _carrito.quitar(item.producto);
+    }
   }
 
   void _continuar(BuildContext context) {
@@ -168,35 +218,6 @@ class CarritoScreen extends StatelessWidget {
     );
   }
 
-  Widget _barraInferior(BuildContext context) {
-    return BottomNavigationBar(
-      type: BottomNavigationBarType.fixed,
-      currentIndex: 3,
-      onTap: (i) {
-        if (i == 0) {
-          _irA(context, const HomeScreen());
-        } else if (i == 1) {
-          _irA(context, const CatalogoScreen());
-        } else if (i == 2) {
-          _irA(context, const MisPedidosScreen());
-        }
-      },
-      backgroundColor: Colors.white,
-      selectedItemColor: const Color(0xFF4B0082),
-      unselectedItemColor: const Color(0xFF928EB9),
-      selectedFontSize: 11,
-      unselectedFontSize: 11,
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Inicio'),
-        BottomNavigationBarItem(icon: Icon(Icons.grid_view), label: 'Catálogo'),
-        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
-        BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_bag_outlined), label: 'Carrito'),
-        BottomNavigationBarItem(icon: Icon(Icons.person_outline), label: 'Perfil'),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -243,10 +264,13 @@ class CarritoScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: ItemCarritoTile(
+                      key: ValueKey(item.producto.id),
                       item: item,
                       onCambiarCantidad: (n) =>
                           _carrito.cambiarCantidad(item.producto, n),
-                      onQuitar: () => _carrito.quitar(item.producto),
+                      onQuitar: () => _quitarConDeshacer(context, item),
+                      onSolicitarEliminarPorDecremento: () =>
+                          _confirmarEliminarProducto(context, item),
                     ),
                   ),
                 const SizedBox(height: 4),
@@ -277,7 +301,7 @@ class CarritoScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              _barraInferior(context),
+              const BarraNavegacion(indiceActual: 3),
             ],
           ),
         );
